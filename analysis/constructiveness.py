@@ -1,14 +1,4 @@
-"""Constructive vs low-information feedback analysis.
-
-Definition used here (documented for the report):
-    Constructive feedback makes an argument, gives a reason, proposes an
-    alternative, acknowledges a trade-off, or provides concrete evidence.
-    It is separate from sentiment: negative feedback can be highly constructive.
-
-A transparent heuristic is blended with a small TF-IDF classifier trained on a
-bundled seed set. Calibration metrics are shown in the UI; the seed set is a
-teaching artefact, not a validated benchmark.
-"""
+"""Constructive vs low-information."""
 
 from __future__ import annotations
 
@@ -72,7 +62,7 @@ def heuristic_features(text: str) -> dict:
     domain_hits = sum(1 for word in words if word in DOMAIN_TERMS)
     clause_ref = bool(re.search(r"\b(clause|section|article)\s+\d", lowered))
 
-    # Proper-noun-like tokens: capitalised words after the first token.
+    # Proper-noun-like tokens capitalised
     capitalised = 0
     raw_tokens = re.findall(r"\b[A-Z][a-zA-Z]{2,}\b", cleaned)
     for token in raw_tokens:
@@ -150,7 +140,7 @@ def _features_to_reasons(features: dict) -> list[str]:
 
 
 class ConstructivenessClassifier:
-    """Small seed-trained classifier used as a calibration signal."""
+    """Small seed-trained classifier."""
 
     def __init__(self) -> None:
         self.pipeline: Pipeline | None = None

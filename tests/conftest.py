@@ -1,7 +1,4 @@
-"""Shared fixtures for CivicLens tests.
-
-Tests run fully offline. Optional transformer backends are not exercised.
-"""
+"""Shared fixtures CivicLens."""
 
 from __future__ import annotations
 
@@ -19,7 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_pid_file():
-    """Stop AppTest runs from claiming the project's .civiclens.pid file."""
+    """Stop AppTest runs."""
     os.environ["CIVICLENS_DISABLE_PID_FILE"] = "1"
     yield
     os.environ.pop("CIVICLENS_DISABLE_PID_FILE", None)
@@ -46,7 +43,7 @@ def policy_text() -> str:
 
 @pytest.fixture(scope="session")
 def toy_df(sample_df: pd.DataFrame) -> pd.DataFrame:
-    """A small but complete dataset with text, date, author and labels."""
+    """Small complete dataset."""
     return sample_df.head(40).reset_index(drop=True)
 
 
@@ -57,7 +54,7 @@ def toy_profile(toy_df: pd.DataFrame, policy_text: str):
 
 @pytest.fixture(scope="session")
 def toy_results(toy_df: pd.DataFrame, toy_profile, policy_text: str) -> dict:
-    """One real pipeline run reused by UI smoke tests."""
+    """One real pipeline."""
     return run_pipeline(
         toy_df,
         toy_profile.text_col or "comment",

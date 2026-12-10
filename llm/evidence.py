@@ -1,12 +1,4 @@
-"""Compact, evidence-only packing for the reporting layer.
-
-Why this exists
----------------
-Sending every raw comment to an LLM is expensive, slow, and increases the risk
-of hallucinated detail. The analytics pipeline has already aggregated the data;
-this module selects the most informative slices (with representative comments)
-and trims long text so a report request stays small and auditable.
-"""
+"""Compact evidence-only packing."""
 
 from __future__ import annotations
 
@@ -37,7 +29,7 @@ def _round(value: Any, digits: int = 3) -> float | None:
 
 
 def _reference_metrics(results: dict) -> dict:
-    """Measure how the chosen sentiment backend agrees with supplied labels."""
+    """Measure how chosen."""
     frame: pd.DataFrame | None = results.get("df")
     if frame is None or "reference_sentiment_label" not in frame.columns:
         return {}
@@ -48,14 +40,33 @@ def _reference_metrics(results: dict) -> dict:
         return {}
     from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 
+    from analysis.sentiment import out_of_sample_predictions
+
+    backend = results.get("sentiment").backend if results.get("sentiment") is not None else None
     y_true = reference[mask].tolist()
+    evaluation = "in-sample agreement"
     y_pred = predicted[mask].tolist()
+    if backend in {"tfidf", "bm25"}:
+        # Models trained supplied
+        # Out fold instead
+        cross_validated = out_of_sample_predictions(
+            frame.loc[mask, "analysis_text"].astype(str).tolist(),
+            y_true,
+            method=str(backend),
+        )
+        if cross_validated is None:
+            return {}
+        y_pred, folds = cross_validated
+        evaluation = f"{folds}-fold cross-validation"
+    elif backend and backend != "skipped":
+        evaluation = "held-out pretrained model"
     precision, recall, f1, _ = precision_recall_fscore_support(
         y_true, y_pred, average="macro", zero_division=0
     )
     return {
         "n_labelled": int(mask.sum()),
-        "backend": results.get("sentiment").backend if results.get("sentiment") is not None else None,
+        "backend": backend,
+        "evaluation": evaluation,
         "accuracy": _round(accuracy_score(y_true, y_pred)),
         "precision_macro": _round(precision),
         "recall_macro": _round(recall),
@@ -92,7 +103,7 @@ def build_evidence_bundle(
     max_blindspots: int = 6,
     max_comments: int = MAX_REPRESENTATIVE_COMMENTS,
 ) -> dict:
-    """Select and trim structured findings for an LLM prompt."""
+    """Select trim structured."""
     if not results or "summary" not in results:
         raise ValueError("Run the analysis before building an evidence bundle.")
 
@@ -323,11 +334,11 @@ def build_evidence_bundle(
 
 
 def evidence_to_text(bundle: dict, max_chars: int = 26_000) -> str:
-    """Serialise the bundle as compact JSON for a prompt."""
+    """Serialise bundle compact."""
     text = json.dumps(bundle, ensure_ascii=False, indent=1, default=str)
     if len(text) <= max_chars:
         return text
-    # Shrink representative comments first, then re-serialise.
+    # Shrink representative comments
     for section in ("topics", "coordination", "clause_mapping", "blindspots"):
         node = bundle.get(section)
         if isinstance(node, dict):

@@ -1,8 +1,4 @@
-"""Groq API client with model discovery, retries, and friendly errors.
-
-The client never pretends a request succeeded. If Groq is unreachable, the UI
-falls back to the deterministic local report from :mod:`llm.local_report`.
-"""
+"""Groq API client."""
 
 from __future__ import annotations
 
@@ -18,8 +14,8 @@ from .prompts import DEFAULT_REPORT_TYPE, build_messages
 
 _DEFAULT_BASE_URL = "https://api.groq.com"
 
-# Candidates in rough preference order. The list is only a fallback: the client
-# first asks Groq which models the key can actually use.
+# Candidates rough preference
+# First asks Groq
 _PREFERRED_MODELS = (
     "llama-3.3-70b-versatile",
     "llama-3.1-8b-instant",
@@ -47,7 +43,7 @@ _NON_CHAT_HINTS = (
 
 
 class GroqError(RuntimeError):
-    """A user-facing Groq error with a stable ``kind``."""
+    """User-facing Groq error."""
 
     def __init__(
         self,
@@ -93,7 +89,7 @@ class ReportResult:
 
 
 def _normalize_base_url(value: str) -> str:
-    """Normalize Groq URLs for the SDK's own ``/openai/v1`` suffix."""
+    """Normalize Groq URLs."""
     normalized = value.strip().rstrip("/")
     suffix = "/openai/v1"
     if normalized.lower().endswith(suffix):
@@ -123,7 +119,7 @@ def _rank_models(model_ids: Iterable[str]) -> list[str]:
 
 
 def _extract_json(text: str) -> dict:
-    """Parse JSON even when the model wraps it in prose or fences."""
+    """Parse JSON even."""
     cleaned = text.strip()
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
@@ -148,7 +144,7 @@ def _extract_json(text: str) -> dict:
 
 
 class GroqClient:
-    """Small wrapper around the official Groq SDK."""
+    """Small wrapper around."""
 
     def __init__(
         self,
@@ -170,7 +166,7 @@ class GroqClient:
         self._chosen_model: str | None = None
         self.warnings: list[str] = []
 
-    # ------------------------------------------------------------------ setup
+    # Setup
     @property
     def is_configured(self) -> bool:
         return bool(self.api_key)
@@ -210,7 +206,7 @@ class GroqClient:
             ) from exc
         return self._client
 
-    # ----------------------------------------------------------------- models
+    # Models
     def list_models(self, refresh: bool = False) -> list[str]:
         if self._models is not None and not refresh:
             return self._models
@@ -253,7 +249,7 @@ class GroqClient:
             "latency_seconds": round(time.perf_counter() - started, 3),
         }
 
-    # ------------------------------------------------------------------ calls
+    # Calls
     @staticmethod
     def _retry_after(exc: Exception, default: float) -> float:
         response = getattr(exc, "response", None)
@@ -483,10 +479,10 @@ class GroqClient:
                 json_mode=True,
             )
         except GroqError as exc:
-            # Groq models can support chat completions without supporting the
-            # optional response_format=json_object parameter. The prompt
-            # already requires one JSON object, so retry as plain text and
-            # parse the returned object below.
+            # Groq models support
+            # Optional response_format json_object
+            # Already requires one
+            # Parse returned object
             if exc.kind != "bad_request":
                 raise
             self.warnings.append("The selected model does not support JSON mode; retried with prompt-guided JSON.")
@@ -500,14 +496,14 @@ class GroqClient:
         try:
             payload = _extract_json(result.text)
         except GroqError:
-            # Some models do not honour JSON mode; retry once as plain text.
+            # Models honour JSON
             self.warnings.append("JSON mode was not honoured; retried as plain text.")
             result = self.generate(messages, model=model, temperature=0.2, max_tokens=3_500, json_mode=False)
             payload = _extract_json(result.text)
         return payload, result
 
     def stream_report(self, results: dict | None = None, **kwargs) -> Iterator[str]:
-        """Yield text chunks. Errors propagate as :class:`GroqError`."""
+        """Yield text chunks."""
         bundle = kwargs.pop("bundle", None)
         if bundle is None:
             if results is None:

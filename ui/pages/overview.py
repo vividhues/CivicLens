@@ -1,4 +1,4 @@
-"""Sentiment and emotion dashboard."""
+"""Sentiment emotion dashboard."""
 
 from __future__ import annotations
 

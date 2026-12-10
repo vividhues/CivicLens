@@ -65,6 +65,23 @@ def test_full_pipeline_returns_structured_evidence(toy_results, toy_df):
     assert isinstance(result["warnings"], list)
 
 
+def test_pipeline_prefers_supplied_clause_column(toy_results):
+    frame = toy_results["df"]
+    labelled = frame["reference_clause_id"].fillna("").astype(str).str.strip().ne("")
+
+    assert labelled.any()
+    assert (frame.loc[labelled, "matched_clause_id"] == frame.loc[labelled, "reference_clause_id"]).all()
+
+
+def test_pipeline_reports_clause_matcher_agreement(toy_results):
+    agreement = toy_results["summary"]["clause_mapping"].get("reference_agreement")
+
+    assert agreement is not None
+    assert agreement["n"] >= 8
+    assert 0 <= agreement["accuracy"] <= 1
+    assert agreement["method"] == "TFIDF"
+
+
 def test_pipeline_echoes_disabled_modules(toy_df, toy_profile, policy_text):
     config = {
         "enable_emotion": False,

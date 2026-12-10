@@ -7,6 +7,7 @@ from utils.profiler import (
     apply_overrides,
     normalize_sentiment_labels,
     profile_dataframe,
+    validate_schema,
 )
 
 
@@ -112,7 +113,23 @@ def test_apply_overrides_changes_roles_and_capabilities():
     assert overridden.author_col == "who"
     assert overridden.sentiment_label_col == "sentiment"
     assert overridden.capabilities["clause_mapping"]["available"] is True
-    assert overridden.capabilities["temporal"]["available"] is False  # fewer than 5 rows
+    assert overridden.capabilities["temporal"]["available"] is False  # Fewer rows
+
+
+def test_validate_schema_reports_unusable_feedback_text():
+    frame = pd.DataFrame({"comment": ["", None, "A usable comment about the scheme."]})
+    profile = profile_dataframe(frame)
+
+    issues = validate_schema(frame, profile)
+
+    assert any("empty feedback text" in message for _, message in issues)
+    assert all(level in {"error", "warn", "ok"} for level, _ in issues)
+
+
+def test_validate_schema_passes_a_clean_dataset(sample_df):
+    profile = profile_dataframe(sample_df)
+
+    assert validate_schema(sample_df, profile) == [("ok", "Required fields are present and usable.")]
 
 
 def test_profile_serialises_to_dict(sample_df):

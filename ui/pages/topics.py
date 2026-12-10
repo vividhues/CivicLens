@@ -1,4 +1,4 @@
-"""Topic discovery, temporal trends, and historical recurrence."""
+"""Topic discovery temporal."""
 
 from __future__ import annotations
 

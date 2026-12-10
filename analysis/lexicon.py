@@ -1,10 +1,4 @@
-"""Small, transparent lexicons used by the offline analysis backends.
-
-These are intentionally simple and auditable. They are *not* a substitute for
-a validated sentiment/emotion model; the Model Comparison page and README say
-so explicitly. The lexicons make every core module usable without a GPU,
-network connection, or model download.
-"""
+"""Small transparent lexicons."""
 
 POSITIVE_WORDS = frozenset(
     """
@@ -52,7 +46,7 @@ NEGATIVE_WORDS = frozenset(
     """.split()
 )
 
-# Words whose polarity is stronger than the default +/-1 weight.
+# Words polarity stronger
 STRONG_NEGATIVE_WORDS = frozenset(
     """
     terrible awful horrible worst worse harmful harm harms damage damages damaging
@@ -67,7 +61,7 @@ STRONG_NEGATIVE_WORDS = frozenset(
     """.split()
 )
 
-# Weak positive words that appear inside complaints ("clear guide", "support").
+# Weak positive words
 WEAK_POSITIVE_WORDS = frozenset(
     """
     clear easy simple fair better best good important necessary support supports
@@ -337,7 +331,7 @@ DOMAIN_TERMS = frozenset(
     """.split()
 )
 
-# Sentence / clause cues used by the lightweight argument extractor.
+# Sentence clause cues
 CLAIM_CUES = (
     "should",
     "must",

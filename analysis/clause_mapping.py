@@ -1,9 +1,4 @@
-"""Policy clause extraction and clause-level feedback mapping.
-
-This is a semantic *matching aid*, not a legal interpretation. A comment can
-relate to more than one clause; the UI exposes the match confidence and the
-original text so a reviewer can check it.
-"""
+"""Policy clause extraction."""
 
 from __future__ import annotations
 
@@ -41,16 +36,12 @@ class ClauseMappingResult:
 
     @property
     def clause_assignments(self) -> list[list[str]]:
-        """Return assignments as a list of single-element lists per comment.
-
-        Kept for backwards compatibility with callers that expect one clause
-        per comment.
-        """
+        """Assignments list single-element."""
         return [[assignment] for assignment in self.assignments]
 
     @property
     def clause_similarities(self) -> list[list[float]]:
-        """Return similarities as a list of single-element lists per comment."""
+        """Similarities list single-element."""
         sims = self.similarities
         if sims.ndim == 1:
             sims = sims.reshape(-1, 1)
@@ -67,8 +58,39 @@ def _short_title(text: str, max_words: int = 9) -> str:
     return title
 
 
+_CLAUSE_PREFIX_RE = re.compile(r"^\s*(?:clause|section|article|part|annexure|schedule)\s+", re.IGNORECASE)
+
+
+def normalize_clause_id(value: object) -> str:
+    """Reduce Clause 3.10."""
+    text = _CLAUSE_PREFIX_RE.sub("", clean_text(value))
+    return text.strip(" .;:-–—")
+
+
+def evaluate_clause_mapping(
+    assignments: Sequence[str],
+    reference_values: Sequence,
+    clause_ids: Sequence[str],
+) -> dict | None:
+    """Measure matcher against."""
+    clause_set = {normalize_clause_id(clause_id) for clause_id in clause_ids}
+    pairs = [
+        (str(assignment), normalize_clause_id(reference))
+        for assignment, reference in zip(assignments, reference_values)
+        if normalize_clause_id(reference) in clause_set
+    ]
+    if len(pairs) < 8 or len({reference for _, reference in pairs}) < 2:
+        return None
+    correct = sum(assignment == reference for assignment, reference in pairs)
+    return {
+        "n": len(pairs),
+        "accuracy": round(correct / len(pairs), 3),
+        "pct": round(correct / len(pairs) * 100, 1),
+    }
+
+
 def extract_clauses(policy_text: str, max_clauses: int = 80) -> list[dict]:
-    """Parse numbered headings/paragraphs into atomic-ish clauses."""
+    """Parse numbered headings/paragraphs."""
     text = str(policy_text or "").replace("\r\n", "\n").replace("\r", "\n")
     if not text.strip():
         return []
@@ -90,7 +112,7 @@ def extract_clauses(policy_text: str, max_clauses: int = 80) -> list[dict]:
         if not line:
             continue
         match = _HEADING_RE.match(line)
-        # Avoid treating a year or a bare number in prose as a heading.
+        # Avoid treating year
         if match and (len(match.group(2)) > 0 or "." in match.group(1)):
             flush()
             current_id = match.group(1).strip()
@@ -99,7 +121,7 @@ def extract_clauses(policy_text: str, max_clauses: int = 80) -> list[dict]:
             if current_id is not None:
                 current_lines.append(line)
             else:
-                # Preamble before the first heading.
+                # Preamble before first
                 current_id = "Preamble"
                 current_lines = [line]
 
@@ -115,7 +137,7 @@ def extract_clauses(policy_text: str, max_clauses: int = 80) -> list[dict]:
             if len(paragraph) > 25
         ]
 
-    # Split over-long clause bodies into manageable chunks while keeping the ID.
+    # Split over-long clause
     expanded: list[dict] = []
     for clause in clauses:
         body = clause["text"]
@@ -139,7 +161,7 @@ def extract_clauses(policy_text: str, max_clauses: int = 80) -> list[dict]:
             suffix = f".{part}" if part > 1 else ""
             expanded.append({"clause_id": f"{clause_id}{suffix}", "text": " ".join(chunk)})
 
-    # Deduplicate and cap.
+    # Deduplicate cap
     seen: set[str] = set()
     unique: list[dict] = []
     for clause in expanded:
@@ -243,7 +265,7 @@ def _aggregate_clauses(
         }
         stance_counts = subset["stance"].value_counts()
         stance_pct = {str(label): round(float(count / len(subset) * 100), 1) for label, count in stance_counts.items()}
-        # Representative comments: most similar, most constructive, and most negative.
+        # Representative comments similar
         by_similarity = subset.sort_values("similarity", ascending=False).head(3)
         by_constructive = subset.sort_values("constructiveness", ascending=False).head(2)
         negative = subset[subset["sentiment"] == "negative"].sort_values("similarity", ascending=False).head(2)
@@ -273,6 +295,41 @@ def _aggregate_clauses(
     return summaries, stances
 
 
+def _tfidf_similarity(texts: Sequence[str], clause_documents: Sequence[str]) -> np.ndarray:
+    vectorizer = TfidfVectorizer(
+        ngram_range=(1, 2),
+        min_df=1,
+        max_df=1.0,
+        sublinear_tf=True,
+        strip_accents="unicode",
+        stop_words="english",
+    )
+    try:
+        clause_matrix = vectorizer.fit_transform(clause_documents)
+        comment_matrix = vectorizer.transform([str(text or "") for text in texts])
+        return cosine_similarity(comment_matrix, clause_matrix)
+    except ValueError:
+        return np.zeros((len(texts), len(clause_documents)))
+
+
+def _embedding_similarity(
+    texts: Sequence[str], clause_documents: Sequence[str], warnings: list[str]
+) -> np.ndarray | None:
+    """Sentence-embedding cosine similarity."""
+    from .embeddings import encode, is_available
+
+    if not is_available():
+        warnings.append("Semantic embeddings are not installed; used TF-IDF instead.")
+        return None
+    try:
+        comment_vectors = encode([str(text or "") for text in texts])
+        clause_vectors = encode(clause_documents)
+    except Exception as exc:
+        warnings.append(f"Semantic embeddings could not be loaded ({exc}); used TF-IDF instead.")
+        return None
+    return cosine_similarity(comment_vectors, clause_vectors)
+
+
 def map_comments_to_clauses(
     texts: Sequence[str],
     clause_texts: list[dict],
@@ -281,6 +338,9 @@ def map_comments_to_clauses(
     method: str = "tfidf",
     min_similarity: float = 0.18,
 ) -> ClauseMappingResult:
+    method = str(method or "tfidf").lower()
+    if method not in {"tfidf", "bm25", "semantic"}:
+        method = "tfidf"
     n_total = len(texts)
     if not clause_texts or n_total == 0:
         return ClauseMappingResult(
@@ -294,11 +354,20 @@ def map_comments_to_clauses(
             warnings=["No policy clauses were available for matching."],
         )
 
-    clause_documents = [clause["text"] for clause in clause_texts]
+    # Numbered section headings
+    # Clauses used absorb
+    candidates = clause_texts
+    numbered_clauses = [clause for clause in clause_texts if "." in str(clause["clause_id"])]
+    if numbered_clauses and len(numbered_clauses) < len(clause_texts):
+        candidates = numbered_clauses
+    clause_documents = [clause["text"] for clause in candidates]
     warnings: list[str] = []
+    if len(candidates) < len(clause_texts):
+        warnings.append(f"{len(clause_texts) - len(candidates)} section headings were excluded from comment matching.")
     assignments: list[str] = []
     similarities = np.zeros(n_total, dtype=float)
 
+    score_matrix: np.ndarray | None = None
     if method == "bm25":
         retriever = BM25Retriever(k1=1.5, b=0.75, remove_stopwords=True)
         retriever.fit(clause_documents)
@@ -312,24 +381,18 @@ def map_comments_to_clauses(
             normalised = float(scores[best_idx] / query_length)
             similarities[idx] = normalised
             if normalised >= min_similarity:
-                assignments.append(str(clause_texts[best_idx]["clause_id"]))
+                assignments.append(str(candidates[best_idx]["clause_id"]))
             else:
                 assignments.append("")
     else:
-        vectorizer = TfidfVectorizer(
-            ngram_range=(1, 2),
-            min_df=1,
-            max_df=1.0,
-            sublinear_tf=True,
-            strip_accents="unicode",
-            stop_words="english",
-        )
-        try:
-            clause_matrix = vectorizer.fit_transform(clause_documents)
-            comment_matrix = vectorizer.transform([str(text or "") for text in texts])
-            score_matrix = cosine_similarity(comment_matrix, clause_matrix)
-        except ValueError:
-            score_matrix = np.zeros((n_total, len(clause_documents)))
+        score_matrix = _tfidf_similarity(texts, clause_documents)
+        if method == "semantic":
+            embedding_scores = _embedding_similarity(texts, clause_documents, warnings)
+            if embedding_scores is not None and embedding_scores.shape == score_matrix.shape:
+                # Embeddings catch paraphrases
+                score_matrix = 0.7 * embedding_scores + 0.3 * score_matrix
+            else:
+                method = "tfidf"
         for idx in range(n_total):
             if score_matrix.shape[1] == 0:
                 assignments.append("")
@@ -338,7 +401,7 @@ def map_comments_to_clauses(
             best_score = float(score_matrix[idx, best_idx])
             similarities[idx] = best_score
             if best_score >= min_similarity:
-                assignments.append(str(clause_texts[best_idx]["clause_id"]))
+                assignments.append(str(candidates[best_idx]["clause_id"]))
             else:
                 assignments.append("")
 
@@ -356,6 +419,8 @@ def map_comments_to_clauses(
         warnings.append("No comments passed the similarity threshold; lower the threshold or supply a clearer policy document.")
     if method == "bm25":
         warnings.append("BM25 scores were length-normalised for thresholding; use them as a relative matching signal.")
+    elif method == "semantic":
+        warnings.append("Semantic scores blend sentence embeddings (70%) with TF-IDF (30%).")
     warnings.append("Clause matches are semantic suggestions. A comment may relate to more than one clause.")
     summary = {
         "n_clauses": len(clause_texts),
@@ -386,19 +451,27 @@ def map_from_clause_column(
     clause_values: Sequence,
     sentiment_labels: Sequence[str] | None = None,
     constructiveness_scores: Sequence[float] | None = None,
+    clause_texts: list[dict] | None = None,
 ) -> ClauseMappingResult:
-    """Use a dataset's own clause/section column instead of semantic matching."""
+    """Use dataset's clause/section."""
     values = [clean_text(value) for value in clause_values]
     unique_values = sorted({value for value in values if value})
-    clause_texts = [
-        {"clause_id": value, "text": value, "title": _short_title(value, max_words=12)}
-        for value in unique_values
-    ]
+    catalog = {str(clause["clause_id"]): clause for clause in (clause_texts or [])}
+    clause_rows = []
+    for value in unique_values:
+        source = catalog.get(value)
+        clause_rows.append(
+            {
+                "clause_id": value,
+                "text": source["text"] if source else value,
+                "title": source.get("title") or _short_title(value, max_words=12),
+            }
+        )
     mapping = {value: value for value in unique_values}
     assignments = [mapping.get(value, "") for value in values]
     similarities = np.asarray([1.0 if assignment else 0.0 for assignment in assignments], dtype=float)
     summaries, _ = _aggregate_clauses(
-        clause_texts,
+        clause_rows,
         assignments,
         similarities,
         texts,
@@ -412,7 +485,7 @@ def map_from_clause_column(
         "Blank clause values remain unmapped.",
     ]
     summary = {
-        "n_clauses": len(clause_texts),
+        "n_clauses": len(clause_rows),
         "n_clauses_matched": len(summaries),
         "n_mapped": mapped,
         "pct_mapped": round(mapped / max(1, len(texts)) * 100, 1),
@@ -424,7 +497,7 @@ def map_from_clause_column(
         "warnings": warnings,
     }
     return ClauseMappingResult(
-        clause_texts=clause_texts,
+        clause_texts=clause_rows,
         assignments=assignments,
         similarities=similarities,
         clause_summaries=summaries,

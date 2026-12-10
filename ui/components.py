@@ -1,4 +1,4 @@
-"""Reusable Streamlit components and charts."""
+"""Reusable Streamlit components."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def esc(value: object) -> str:
 
 
 def page_heading(title: str, subtitle: str | None = None, icon: str | None = None) -> None:
-    # `icon` is accepted for call-site compatibility; headings stay typographic.
+    # Icon accepted call-site
     sub = f'<p>{esc(subtitle)}</p>' if subtitle else ""
     st.markdown(
         f'<div class="cl-page-head"><h1>{esc(title)}</h1>{sub}</div>',
@@ -60,14 +60,7 @@ def button_group(
     horizontal: bool = True,
     label: str | None = None,
 ) -> str:
-    """Aesthetic click-button radio group matching the editorial theme.
-
-    Behaves like a horizontal radio but renders each choice as a clickable
-    button. The active choice is filled (accent) while inactive choices stay
-    quiet, so the group reads like a topbar tab strip rather than a form
-    control. Selection lives in session state under ``key`` so the active
-    choice survives reruns. Returns the currently selected option value.
-    """
+    """Aesthetic click-button radio."""
     format_func = format_func or (lambda value: value)
     if key not in st.session_state or st.session_state[key] not in options:
         st.session_state[key] = options[0]
@@ -158,7 +151,7 @@ def comment_block(text: str, meta: Sequence[str] | None = None, max_chars: int =
 
 
 def empty_state(title: str, message: str, *, icon: str = "◌", cta: str | None = None, page: str | None = None) -> bool:
-    # `icon` is accepted for compatibility but hidden by the typographic theme.
+    # Icon accepted compatibility
     st.markdown(
         f"""<div class="cl-empty">
 <h3>{esc(title)}</h3>
@@ -179,7 +172,7 @@ def require_results() -> bool:
         return True
     empty_state(
         "No analysis yet",
-        "Load the demo dataset or upload your own feedback, then run the analysis. Every page in this workspace will populate automatically.",
+        "Load the synthetic demo dataset or upload your own feedback, then run the analysis. Every page in this workspace will populate automatically.",
         icon="◇",
         cta="Go to Data & profile",
         page="data",
@@ -205,7 +198,7 @@ def plot(fig: go.Figure, *, height: int | None = None, key: str | None = None) -
     st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG, key=key)
 
 
-# --------------------------------------------------------------------------- charts
+# Charts
 def sentiment_donut(counts: dict | None, *, height: int = 300) -> go.Figure:
     counts = counts or {}
     labels = ["positive", "neutral", "negative"]
@@ -474,10 +467,10 @@ def _short(text: object, limit: int = 60) -> str:
     return value if len(value) <= limit else value[: limit - 1].rstrip() + "…"
 
 
-# --------------------------------------------------------------- analysis monitor
+# Analysis monitor
 @st.fragment(run_every=0.5)
 def monitor_analysis_job() -> None:
-    """Poll a background pipeline job and refresh the app when it finishes."""
+    """Poll background pipeline."""
     job = st.session_state.get("analysis_job")
     if not isinstance(job, dict):
         return

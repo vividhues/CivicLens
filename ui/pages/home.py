@@ -1,4 +1,4 @@
-"""Landing page: the public feedback intelligence dashboard."""
+"""Landing page public."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def _steps_html() -> str:
 
 
 def _panel(title: str):
-    """A bordered analytics panel. Yields a context manager."""
+    """Bordered analytics panel."""
     return st.container(key=f"panel_{title.lower().replace(' ', '_').replace('&', 'and')}")
 
 
@@ -158,9 +158,12 @@ def render() -> None:
             navigate("data")
             st.rerun()
     with right:
-        if st.button("Load demo dataset", type="primary", width="stretch"):
+        if st.button("Load synthetic demo dataset", type="primary", width="stretch"):
             load_demo()
-            st.session_state["toast"] = ("Demo dataset loaded. Review the profile, then run the analysis.", "success")
+            st.session_state["toast"] = (
+                "Synthetic demo dataset loaded. Review the profile, then run the analysis.",
+                "success",
+            )
             st.rerun()
 
     if has_results():

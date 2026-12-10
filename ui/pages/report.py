@@ -1,4 +1,4 @@
-"""Evidence-grounded reporting with hosted Groq or a local Ollama model."""
+"""Evidence-grounded reporting hosted."""
 
 from __future__ import annotations
 

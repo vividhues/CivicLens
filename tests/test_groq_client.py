@@ -61,6 +61,8 @@ def stream_chunk(content: str | None = None, finish_reason: str | None = None):
 
 def test_missing_key_is_reported_without_network(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    # Let developer's parent-directory
+    monkeypatch.setattr("llm.client._load_dotenv", lambda: None)
     client = GroqClient(api_key="")
 
     assert client.is_configured is False

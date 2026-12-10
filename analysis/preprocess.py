@@ -1,4 +1,4 @@
-"""Text cleaning and tokenisation utilities shared by every analysis module."""
+"""Text cleaning tokenisation."""
 
 from __future__ import annotations
 
@@ -97,11 +97,11 @@ STOPWORDS = frozenset(set(ENGLISH_STOP_WORDS) | _EXTRA_STOPWORDS)
 
 
 def clean_text(value: object) -> str:
-    """Clean a single feedback string while preserving meaning and casing."""
+    """Clean single feedback."""
     if value is None:
         return ""
     try:
-        if value != value:  # NaN / NaT without importing pandas
+        if value != value:  # NaN NaT without
             return ""
     except Exception:
         pass
@@ -120,7 +120,7 @@ def clean_text(value: object) -> str:
 
 
 def normalize_text(text: object, expand_contractions: bool = True) -> str:
-    """Lowercase and normalise punctuation for bag-of-words models."""
+    """Lowercase normalise punctuation."""
     cleaned = clean_text(text).lower()
     if expand_contractions:
         for source, target in _CONTRACTIONS.items():
@@ -132,7 +132,7 @@ def normalize_text(text: object, expand_contractions: bool = True) -> str:
 
 
 def tokenize(text: object, remove_stopwords: bool = False, min_length: int = 2) -> list[str]:
-    """Tokenise for BM25, novelty and keyword work."""
+    """Tokenise BM25 novelty."""
     normalized = normalize_text(text)
     tokens = [t for t in _TOKEN_RE.findall(normalized) if len(t) >= min_length or t.isdigit()]
     if remove_stopwords:
@@ -148,7 +148,7 @@ def is_meaningful_text(text: object, min_tokens: int = 2) -> bool:
 
 
 def split_sentences(text: object) -> list[str]:
-    """A pragmatic sentence splitter that also breaks very long clauses."""
+    """Pragmatic sentence splitter."""
     cleaned = clean_text(text)
     if not cleaned:
         return []
@@ -156,7 +156,7 @@ def split_sentences(text: object) -> list[str]:
     result: list[str] = []
     for part in parts:
         if len(part) > 320:
-            # Split long sentences on semicolons / coordinating conjunctions.
+            # Split long sentences
             sub = re.split(r";\s+|,\s+(?=(?:but|however|while|whereas|and)\b)", part, flags=re.I)
             result.extend(p.strip() for p in sub if p.strip())
         else:
@@ -165,14 +165,14 @@ def split_sentences(text: object) -> list[str]:
 
 
 def split_paragraphs(text: object, min_chars: int = 40) -> list[str]:
-    """Split extracted PDF/TXT/Markdown text into paragraph-like records."""
+    """Split extracted PDF/TXT/Markdown."""
     cleaned = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
     raw_parts = re.split(r"\n\s*\n", cleaned)
     parts = [re.sub(r"\s+", " ", p).strip() for p in raw_parts]
     parts = [p for p in parts if len(p) >= min_chars]
     if len(parts) >= 2:
         return parts
-    # Fallback: one non-empty line per record (common for comment exports).
+    # Fallback one non-empty
     lines = [re.sub(r"\s+", " ", line).strip(" -\t") for line in cleaned.splitlines()]
     lines = [line for line in lines if len(line) >= min_chars]
     return lines or ([re.sub(r"\s+", " ", cleaned).strip()] if cleaned.strip() else [])
@@ -189,10 +189,10 @@ def truncate(text: object, max_chars: int = 240) -> str:
     return cleaned[: max_chars - 1].rstrip() + "…"
 
 
-# --------------------------------------------------------------------------- duplicates
-# --------------------------------------------------------------------------- timestamps
+# Duplicates
+# Timestamps
 def normalize_timestamp(value: object) -> str | None:
-    """Parse a timestamp into ISO-8601 (YYYY-MM-DD) or return None when unparseable."""
+    """Parse timestamp ISO-8601."""
     if value is None:
         return None
     text = str(value).strip()
@@ -207,8 +207,8 @@ def normalize_timestamp(value: object) -> str | None:
     return str(parsed.date())
 
 
-# ``parse_timestamp`` is an alias kept for backwards compatibility with callers
-# that expect the verb-based name.
+# Parse_timestamp alias kept
+# Expect verb-based name
 parse_timestamp = normalize_timestamp
 
 
@@ -216,22 +216,12 @@ def normalize_timestamps(
     values: object,
     column: str | None = None,
 ) -> object:
-    """Normalize dates to ISO-8601 (YYYY-MM-DD).
-
-    Accepts either:
-
-    * a list of timestamp strings -> returns a list with ``None`` for bad values;
-    * a ``(frame, column)`` pair -> normalizes that column in place and returns
-      ``(frame, count_fixed)``.
-
-    Unparseable values become ``None`` (list mode) or are left unchanged
-    (DataFrame mode) so downstream code can still surface them.
-    """
-    # List mode.
+    """Normalize dates ISO-8601."""
+    # List mode
     if column is None and not isinstance(values, pd.DataFrame):
         return [normalize_timestamp(value) for value in values]
 
-    # DataFrame mode: ``values`` is the frame, ``column`` is the column name.
+    # DataFrame mode values
     frame = values
     if column is None or column not in frame.columns:
         return frame, 0

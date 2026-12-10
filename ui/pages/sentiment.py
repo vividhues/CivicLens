@@ -1,4 +1,4 @@
-"""Focused Sentiment view reused by the Evidence dashboard."""
+"""Focused Sentiment view."""
 
 from ui.pages import overview
 

@@ -1,10 +1,4 @@
-"""Deterministic offline report used when no model provider is available.
-
-This is not a language-model output. It is a template filled only with numbers
-that already exist in the evidence bundle, so the Report page remains useful
-without a Groq key or a local Ollama server, and gives model-written reports
-something to be compared against.
-"""
+"""Deterministic offline report."""
 
 from __future__ import annotations
 
@@ -201,9 +195,9 @@ def build_local_report(bundle: dict, report_type: str = "Executive briefing") ->
         lines.append("")
         lines.append(
             f"The `{reference.get('backend')}` backend agrees with the dataset's own sentiment labels on "
-            f"**{reference.get('n_labelled')}** rows: accuracy {_num(reference.get('accuracy'), 3)}, "
-            f"macro F1 {_num(reference.get('f1_macro'), 3)}. "
-            "This measures label agreement, not independent human accuracy."
+            f"**{reference.get('n_labelled')}** rows ({reference.get('evaluation', 'agreement')}): "
+            f"accuracy {_num(reference.get('accuracy'), 3)}, macro F1 {_num(reference.get('f1_macro'), 3)}. "
+            "This measures out-of-sample label agreement, not independent human accuracy."
         )
         lines.append("")
     lines.append("## Limitations and human review questions")

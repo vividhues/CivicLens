@@ -1,10 +1,4 @@
-"""Potential coordination-risk clustering.
-
-A similarity cluster is **not** proof of manipulation. The module deliberately
-uses cautious labels ("potential coordination-risk cluster", "elevated
-similarity") and reports the evidence (similarity, size, time window, authors)
-so a human can investigate.
-"""
+"""Potential coordination-risk clustering."""
 
 from __future__ import annotations
 
@@ -43,8 +37,8 @@ def _build_matrix(texts: Sequence[str], method: str):
     documents = [str(text or "") for text in texts]
     matrix = None
     vectorizer = None
-    # Very small or near-identical groups can make every term exceed max_df.
-    # Retry without the upper document-frequency cut before giving up.
+    # Small near-identical groups
+    # Retry without upper
     for max_df in (0.96, 1.0):
         if method == "bm25":
             vectorizer = BM25Vectorizer(
@@ -112,7 +106,7 @@ def _cluster_labels(matrix, threshold: float, n_docs: int) -> tuple[np.ndarray, 
             shape=(n_docs, n_docs),
         )
         _, labels = connected_components(adjacency, directed=False)
-        # Connected components label singletons 0..n; keep only components of size >= 2.
+        # Connected components label
         sizes = np.bincount(labels)
         singleton_or_pairs = {idx for idx, size in enumerate(sizes) if size < 3}
         labels = np.asarray([-1 if label in singleton_or_pairs else label for label in labels], dtype=int)
@@ -163,6 +157,9 @@ def analyze_coordination(
     method: str = "tfidf",
 ) -> CoordinationResult:
     n_docs = len(texts)
+    if method == "semantic":
+        # Embeddings clause-matching signal
+        method = "tfidf"
     if n_docs == 0:
         return CoordinationResult(
             cluster_ids=np.array([], dtype=int),
@@ -273,13 +270,13 @@ def analyze_coordination(
         next_id += 1
 
     clusters.sort(key=lambda item: item["risk_score"], reverse=True)
-    # Re-map IDs so the displayed order starts at 1. Build the map first to
-    # avoid overwriting an old ID that happens to equal a new ID.
+    # Re-map IDs displayed
+    # Avoid overwriting old
     id_map = {int(cluster["cluster_id"]): new_id for new_id, cluster in enumerate(clusters, start=1)}
     for cluster in clusters:
         cluster["cluster_id"] = id_map[int(cluster["cluster_id"])]
     cluster_ids = np.asarray([id_map.get(int(cluster_id), -1) for cluster_id in cluster_ids], dtype=int)
-    # Recompute row similarity using the final cluster assignment.
+    # Recompute row similarity
     for cluster in clusters:
         indices = np.where(cluster_ids == cluster["cluster_id"])[0]
         if similarity is not None and len(indices) > 1:
@@ -331,12 +328,12 @@ def cluster_similarity_frame(
     indices: Sequence[int],
     method: str = "tfidf",
 ) -> pd.DataFrame:
-    """Small similarity heatmap for a selected cluster."""
+    """Small similarity heatmap."""
     selected = [str(texts[int(idx)]) for idx in indices]
     matrix, _ = _build_matrix(selected, method)
     if matrix is None or matrix.shape[1] == 0:
-        # No usable lexical terms: show only self-similarity rather than inventing
-        # a relationship between comments.
+        # Usable lexical terms
+        # Relationship between comments
         return pd.DataFrame(np.eye(len(indices)), index=indices, columns=indices)
     similarity = np.asarray(linear_kernel(matrix, matrix), dtype=float)
     return pd.DataFrame(similarity, index=indices, columns=indices)

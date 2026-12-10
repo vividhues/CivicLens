@@ -1,1 +1,1 @@
-"""CivicLens Streamlit UI package."""
+"""CivicLens Streamlit UI."""

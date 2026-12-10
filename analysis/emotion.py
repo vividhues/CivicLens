@@ -1,4 +1,4 @@
-"""Emotion analysis with EmoRoBERTa/RoBERTa and a transparent fallback."""
+"""Emotion analysis EmoRoBERTa/RoBERTa."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ class LexiconEmotionAnalyzer:
 
 
 class TransformerEmotionAnalyzer:
-    """Shared HuggingFace emotion adapter used by both emotion models."""
+    """Shared HuggingFace emotion."""
 
     name = "emoroBERTa"
     display_name = "EmoRoBERTa emotion"
@@ -96,9 +96,9 @@ class TransformerEmotionAnalyzer:
                 import torch
                 from transformers import pipeline  # type: ignore
 
-                # CUDA covers NVIDIA and AMD ROCm builds; Intel GPUs use
-                # PyTorch XPU. Keep MPS support for compatible accelerators
-                # and use CPU only when no supported device is available.
+                # CUDA covers NVIDIA
+                # PyTorch XPU
+                # Use CPU supported
                 if torch.cuda.is_available():
                     device = 0
                 elif hasattr(torch, "xpu") and torch.xpu.is_available():
@@ -152,7 +152,7 @@ class EmoRoBERTaEmotionAnalyzer(TransformerEmotionAnalyzer):
 
 
 class RoBERTaEmotionAnalyzer(TransformerEmotionAnalyzer):
-    """RoBERTa-family emotion classifier for multilingual/short feedback."""
+    """RoBERTa-family emotion classifier."""
 
     name = "roberta"
     display_name = "RoBERTa emotion"

@@ -1,4 +1,4 @@
-"""Topic discovery with LDA, Gensim LDA, NMF and optional BERTopic."""
+"""Topic discovery LDA."""
 
 from __future__ import annotations
 
@@ -86,13 +86,13 @@ def discover_topics(
     random_state: int = 42,
     max_features: int = 5_000,
 ) -> TopicResult:
-    """Discover topics and return per-document assignments plus summaries."""
+    """Discover topics per-document."""
     documents = [normalize_text(text) for text in texts]
     n_docs = len(documents)
     if n_docs == 0:
         return TopicResult(np.array([], dtype=int), np.array([]), [], method, 0, 0, ["No documents supplied."])
 
-    # Very small corpora become a single transparent topic.
+    # Small corpora become
     if n_docs < 4:
         topic_info = [
             {

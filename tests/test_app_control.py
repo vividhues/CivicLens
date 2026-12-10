@@ -1,4 +1,4 @@
-"""Tests for pid-file recording used by the stop helper."""
+"""Tests pid-file recording."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def test_ensure_pid_file_can_be_disabled(tmp_path, monkeypatch):
 def test_write_pid_is_silent_when_directory_is_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(app_control, "PID_FILE", str(tmp_path / "missing" / ".civiclens.pid"))
 
-    app_control._write_pid()  # must not raise
+    app_control._write_pid()  # Must not raise
 
 
 def test_clear_pid_file_removes_only_own_record(tmp_path, monkeypatch):
@@ -60,7 +60,7 @@ def test_clear_pid_file_removes_only_own_record(tmp_path, monkeypatch):
 
 
 def test_app_startup_records_the_server_pid(tmp_path, monkeypatch, project_root):
-    """The wired app shell must create the file the stop helper reads."""
+    """Wired app shell."""
     from streamlit.testing.v1 import AppTest
 
     pid_file = _point_pid_file_at(tmp_path, monkeypatch)

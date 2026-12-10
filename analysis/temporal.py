@@ -1,8 +1,4 @@
-"""Temporal sentiment and volume analysis with rolling change-point flags.
-
-Temporal association is not causation. The UI repeats this caution; this module
-only reports *when* observed shifts occurred.
-"""
+"""Temporal sentiment volume."""
 
 from __future__ import annotations
 
@@ -118,7 +114,7 @@ def analyze_temporal(
     series["negative_rolling"] = series["negative"].rolling(3, min_periods=1).mean()
     series["volume_rolling"] = series["comments"].rolling(3, min_periods=1).mean()
 
-    # Flag sharp period-over-period changes in negative share.
+    # Flag sharp period-over-period
     change_points: list[dict] = []
     if len(series) >= 3:
         differences = series["negative"].diff()

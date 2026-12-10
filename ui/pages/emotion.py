@@ -1,4 +1,4 @@
-"""Focused Emotion view reused by the Evidence dashboard."""
+"""Focused Emotion view."""
 
 from ui.pages import overview
 

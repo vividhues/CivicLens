@@ -1,9 +1,4 @@
-"""Project 1-style Analysis dashboard.
-
-This is a navigation layer only: each view delegates to the existing canonical
-page implementation, so the dashboard exposes every analysis feature without
-creating duplicate analysis code or duplicate result stores.
-"""
+"""Project style Analysis."""
 
 from __future__ import annotations
 
@@ -41,8 +36,8 @@ def render() -> None:
     if get_results() is None:
         st.info("Load feedback and run the analysis in **Data & profile** first. Every view fills in from the same results.")
 
-    # A single dropdown selects which evidence view to show. Rendering only the
-    # active page avoids duplicate widget/chart keys across the dashboard.
+    # Single dropdown selects
+    # Active page avoids
     labels = list(_VIEWS)
     st.markdown('<div class="cl-evidence-dropdown">', unsafe_allow_html=True)
     c_dropdown, _ = st.columns([3, 7])

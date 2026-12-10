@@ -1,11 +1,4 @@
-"""Sentence-transformer semantic embeddings (optional).
-
-Used as a semantic similarity signal for clause matching and coordination-risk
-detection. The model is loaded once per process and cached so expensive model
-loading is not repeated. When sentence-transformers is not installed, every
-function raises a clear :class:`EmbeddingUnavailable` error so callers can fall
-back to TF-IDF.
-"""
+"""Sentence-transformer semantic embeddings."""
 
 from __future__ import annotations
 
@@ -18,11 +11,11 @@ _MODEL_NAME: str | None = None
 
 
 class EmbeddingUnavailable(RuntimeError):
-    """Raised when sentence-transformers is not installed or a model fails to load."""
+    """Raised sentence-transformers installed."""
 
 
 def is_available() -> bool:
-    """Return True only when sentence-transformers can be imported."""
+    """True sentence-transformers imported."""
     try:
         import sentence_transformers  # noqa: F401
         return True
@@ -31,7 +24,7 @@ def is_available() -> bool:
 
 
 def _load_model(model_name: str = "all-MiniLM-L6-v2"):
-    """Load (and process-cache) a sentence-transformers model."""
+    """Load process-cache sentence-transformers."""
     global _MODEL, _MODEL_NAME
     if not is_available():
         raise EmbeddingUnavailable(
@@ -52,10 +45,7 @@ def encode(
     batch_size: int = 32,
     normalize_embeddings: bool = True,
 ) -> np.ndarray:
-    """Encode texts into semantic vectors.
-
-    Returns a 2-D float array of shape ``(len(texts), embedding_dim)``.
-    """
+    """Encode texts semantic."""
     documents = [str(text or "") for text in texts]
     model = _load_model(model_name)
     embeddings = model.encode(

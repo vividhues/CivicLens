@@ -1,4 +1,4 @@
-"""Review integrity: rating-tanking spam signals, consensus, and constructive criticism."""
+"""Review integrity rating-tanking."""
 
 from __future__ import annotations
 
@@ -243,11 +243,7 @@ def _cluster_sentiment(df: pd.DataFrame, cluster_id) -> dict:
 
 
 def _potential_spam_clusters(df: pd.DataFrame, clusters: list[dict]) -> list[dict]:
-    """Heuristically flag clusters that look like a rating-tanking campaign.
-
-    A cluster is flagged when it is predominantly negative, tightly concentrated in time,
-    and driven by relatively few distinct authors. This is a review aid only.
-    """
+    """Heuristically flag clusters."""
     flagged = []
     for cluster in clusters or []:
         size = int(cluster.get("size") or 0)

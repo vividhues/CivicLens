@@ -10,6 +10,7 @@ from analysis.sentiment import (
     SklearnSentimentAnalyzer,
     add_sentiment_columns,
     build_sentiment_analyzer,
+    out_of_sample_predictions,
     sentiment_statistics_by,
     summarize_sentiment,
 )
@@ -98,6 +99,14 @@ def test_roberta_and_distilbert_are_transformer_subclasses():
     assert DistilbertSentimentAnalyzer.name == "distilbert"
     assert RoberTaSentimentAnalyzer._default_model.endswith("twitter-roberta-base-sentiment-latest")
     assert DistilbertSentimentAnalyzer._default_model.endswith("sst-2-english")
+
+
+def test_out_of_sample_predictions_cover_every_labelled_row():
+    predictions, folds = out_of_sample_predictions(TRAIN_TEXTS, TRAIN_LABELS)
+
+    assert folds == 4
+    assert len(predictions) == len(TRAIN_TEXTS)
+    assert set(predictions) <= set(TRAIN_LABELS)
 
 
 def test_summarize_sentiment_counts_and_percentages():

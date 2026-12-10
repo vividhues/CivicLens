@@ -1,10 +1,4 @@
-"""PDF report generation for CivicLens evidence bundles.
-
-Uses :mod:`reportlab` when available. The generated PDF is a faithful,
-evidence-only snapshot of the local analysis pipeline output plus any
-model-generated report text. Raw comments are never embedded beyond the
-representative excerpts already present in the evidence bundle.
-"""
+"""PDF report generation."""
 
 from __future__ import annotations
 
@@ -33,7 +27,7 @@ except Exception:  # pragma: no cover - optional dependency
 
 
 class PdfExportError(RuntimeError):
-    """Raised when a PDF report cannot be built."""
+    """Raised PDF report."""
 
 
 def _styles() -> dict[str, Any]:
@@ -76,18 +70,7 @@ def build_pdf_report(
     report_text: str | None = None,
     meta: dict | None = None,
 ) -> bytes:
-    """Render an evidence-grounded analytical report as PDF bytes.
-
-    Parameters
-    ----------
-    bundle:
-        The structured evidence bundle from :func:`llm.evidence.build_evidence_bundle`.
-    report_text:
-        Optional model-generated (Groq/Ollama) report Markdown. When omitted,
-        a deterministic evidence summary is written instead.
-    meta:
-        Optional generation metadata (backend, model, latency, etc.).
-    """
+    """Render evidence-grounded analytical."""
     if not REPORTLAB_AVAILABLE:
         raise PdfExportError(
             "PDF export needs reportlab. Install it with: pip install reportlab"
@@ -121,7 +104,7 @@ def build_pdf_report(
     )
     story.append(Spacer(1, 8))
 
-    # ---- Dataset at a glance ----
+    # Dataset glance
     story.append(Paragraph("Dataset at a glance", styles["h2"]))
     glance_rows = [
         ["Rows uploaded", str(dataset.get("rows_uploaded", "n/a"))],
@@ -151,7 +134,7 @@ def build_pdf_report(
             leftIndent=10,
         )]
 
-    # ---- What people are saying ----
+    # What people saying
     story.append(Paragraph("What people are saying", styles["h2"]))
     sentiment_lines = []
     counts = sentiment.get("counts") or {}
@@ -191,7 +174,7 @@ def build_pdf_report(
         story.append(topic_table)
     story.append(Spacer(1, 8))
 
-    # ---- Quality of feedback ----
+    # Quality feedback
     story.append(Paragraph("Quality of the feedback", styles["h2"]))
     story.append(Paragraph(
         f"<b>Constructive share:</b> {_pct(constructiveness.get('constructive_pct'))} "
@@ -201,7 +184,7 @@ def build_pdf_report(
         f"<b>Backend:</b> {constructiveness.get('backend', 'n/a')}.", styles["body"]))
     story.append(Spacer(1, 8))
 
-    # ---- Clause mapping ----
+    # Clause mapping
     clause_items = clauses.get("clauses") or []
     if clause_items:
         story.append(Paragraph("Where the concern is concentrated (policy clauses)", styles["h2"]))
@@ -235,7 +218,7 @@ def build_pdf_report(
             styles["small"]))
         story.append(Spacer(1, 8))
 
-    # ---- Coordination risk ----
+    # Coordination risk
     coord_summary = coordination.get("summary") or {}
     if coord_summary.get("n_clusters") is not None:
         story.append(Paragraph("Similarity and coordination-risk signals", styles["h2"]))
@@ -251,7 +234,7 @@ def build_pdf_report(
             styles["small"]))
         story.append(Spacer(1, 8))
 
-    # ---- Blind spots ----
+    # Blind spots
     blindspot_items = blindspots.get("topics") or []
     if blindspot_items:
         story.append(Paragraph("Potential blind spots", styles["h2"]))
@@ -269,7 +252,7 @@ def build_pdf_report(
         story.append(Paragraph("Rare does not automatically mean important. This is not representation analysis.", styles["small"]))
         story.append(Spacer(1, 8))
 
-    # ---- Temporal ----
+    # Temporal
     if temporal:
         story.append(Paragraph("Over time", styles["h2"]))
         story.append(Paragraph(
@@ -282,7 +265,7 @@ def build_pdf_report(
         story.append(Paragraph("A temporal association is not a causal explanation.", styles["small"]))
         story.append(Spacer(1, 8))
 
-    # ---- Arguments ----
+    # Arguments
     if arguments.get("claims"):
         story.append(Paragraph("Stated claims and reasons", styles["h2"]))
         for claim in arguments.get("claims", [])[:6]:
@@ -292,10 +275,10 @@ def build_pdf_report(
                 f"stance {claim.get('dominant_stance', 'n/a')}; reasons: {reasons}", styles["body"]))
         story.append(Spacer(1, 8))
 
-    # ---- Model-generated report ----
+    # Model-generated report
     if report_text:
         story.append(Paragraph("AI-generated summary", styles["h2"]))
-        # Convert very basic markdown: paragraphs separated by blank lines.
+        # Convert basic markdown
         for block in [b.strip() for b in str(report_text).split("\n\n") if b.strip()]:
             story.append(Paragraph(block, styles["body"]))
         story.append(Spacer(1, 8))
@@ -324,7 +307,7 @@ def build_pdf_report(
         story.append(meta_table)
         story.append(Spacer(1, 8))
 
-    # ---- Warnings / limitations ----
+    # Warnings limitations
     if warnings:
         story.append(Paragraph("Method notes and warnings", styles["h2"]))
         story.extend(_bullets([str(w) for w in warnings[:8]]))

@@ -1,4 +1,4 @@
-"""Data upload, automatic profiling, policy/historical context, and analysis launch."""
+"""Data upload automatic."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from utils.data_loader import (
     load_sample_policy,
     read_uploaded_file,
 )
-from utils.profiler import describe_availability, infer_text_column, normalize_sentiment_labels
+from utils.profiler import describe_availability, infer_text_column, normalize_sentiment_labels, validate_schema
 from utils.state import (
     clear_analysis,
     get_results,
@@ -48,7 +48,7 @@ _ROLE_LABELS = {
 
 
 def _signature(uploaded) -> str:
-    """Return a stable signature for one upload or a group of uploads."""
+    """Stable signature one."""
     items = uploaded if isinstance(uploaded, (list, tuple)) else [uploaded]
     digest = hashlib.md5()
     for item in items:
@@ -116,12 +116,12 @@ def _render_upload() -> None:
 
     left, right = st.columns([1, 1])
     with left:
-        if st.button("Load the demo dataset", width="stretch"):
+        if st.button("Load synthetic demo dataset", width="stretch"):
             frame = load_sample_frame("civic_feedback")
             st.session_state["policy_text"] = load_sample_policy()
             st.session_state["policy_name"] = "civic_policy.txt"
             set_dataset(frame, "civic_feedback.csv", {"kind": "sample"})
-            st.session_state["toast"] = ("Demo feedback and policy loaded.", "success")
+            st.session_state["toast"] = ("Synthetic demo feedback and policy loaded.", "success")
             st.rerun()
     with right:
         if st.button("Clear the dataset", width="stretch", disabled=st.session_state.get("raw_df") is None):
@@ -167,6 +167,10 @@ def _render_profile() -> None:
 
     section("Detected schema", "Only analyses supported by the available columns will run.")
     st.dataframe(profile.display_frame(), width="stretch", height=260)
+
+    section("Data checks", "Required fields and values that would block or distort an analysis.")
+    for level, message in validate_schema(df, profile):
+        note(message, {"error": "danger", "warn": "warn", "ok": "ok"}.get(level, "info"))
 
     section("Capabilities")
     availability = describe_availability(profile)
@@ -313,7 +317,7 @@ def _render_historical() -> None:
 
 
 def _render_analysis_cap(settings: dict) -> None:
-    """Render the row cap selector using the shared editorial button group."""
+    """Render row cap."""
     selected = int(settings.get("max_rows", 150))
     if selected not in {150, 5_000}:
         selected = 150
@@ -422,7 +426,7 @@ def _launch_job(df, profile, settings) -> None:
 
 
 def _consume_upload_reset() -> None:
-    """Clear uploader widgets before they are instantiated after a session reset."""
+    """Clear uploader widgets."""
     if not st.session_state.pop("_clear_upload_widgets", False):
         return
     for key in ("feedback_uploader", "policy_uploader", "historical_uploader", "policy_paste"):

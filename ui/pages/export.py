@@ -1,4 +1,4 @@
-"""Explicit export workspace for analysed evidence."""
+"""Explicit export workspace."""
 
 from __future__ import annotations
 

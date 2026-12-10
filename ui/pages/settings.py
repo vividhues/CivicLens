@@ -1,4 +1,4 @@
-"""Analysis configuration, Groq credentials, environment checks, and app controls."""
+"""Analysis configuration Groq."""
 
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ _TOPIC_METHODS = {
 _SIMILARITY_METHODS = {
     "tfidf": "TF-IDF cosine similarity",
     "bm25": "Okapi BM25",
+    "semantic": "Semantic embeddings + TF-IDF",
 }
 _TEMPORAL_FREQUENCIES = {
     "auto": "Auto (based on date span)",
@@ -90,7 +91,7 @@ def _restore_defaults() -> None:
 
 
 def _consume_widget_reset() -> None:
-    """Clear settings widgets before they are instantiated on the next run."""
+    """Clear settings widgets."""
     if not st.session_state.pop("_reset_settings_widgets", False):
         return
     for key in list(st.session_state.keys()):
@@ -245,7 +246,7 @@ def _render_model_form(settings: dict) -> None:
                 index=_option_index(_SIMILARITY_METHODS, str(settings.get("similarity_method", "tfidf"))),
                 format_func=lambda value: _SIMILARITY_METHODS.get(value, value),
                 key="as_similarity_method",
-                help="Used by similarity clusters and policy-clause matching.",
+                help="Used by policy-clause matching; similarity clusters stay lexical. Semantic blends sentence embeddings with TF-IDF and falls back to TF-IDF when embeddings are unavailable.",
             )
             use_classifier = st.checkbox(
                 "Blend the seeded constructiveness classifier with transparent heuristics",
@@ -298,7 +299,7 @@ def _render_model_form(settings: dict) -> None:
 
 
 def _profile_context() -> tuple[bool, bool, bool]:
-    """Return (has dataset, has sentiment labels, has clause source)."""
+    """Has dataset has."""
     profile = st.session_state.get("profile")
     has_dataset = profile is not None
     has_labels = bool(getattr(profile, "sentiment_label_col", None))

@@ -1,1 +1,1 @@
-"""Shared utilities for CivicLens."""
+"""Shared utilities CivicLens."""

@@ -1,43 +1,37 @@
-"""Obsidian × Champagne Gold visual system for CivicLens.
-
-A single source of truth for design tokens (colour, type, spacing, radius) and
-the chart palette. Dark, editorial, restrained: obsidian canvas, charcoal and
-espresso surfaces, bronze rules, and one champagne accent for primary actions
-and emphasis.
-"""
+"""Obsidian Champagne Gold."""
 
 from __future__ import annotations
 
 import plotly.graph_objects as go
 import streamlit as st
 
-# ---------------------------------------------------------------- design tokens
-INK = "#171411"          # obsidian — application background
-CARD = "#211C18"         # dark charcoal — cards
-SURFACE = "#302920"      # deep espresso — secondary surfaces
-BRONZE = "#6B5842"       # muted gold — borders, dividers, inactive
-GOLD = "#C6AA7F"         # warm champagne — primary accent
-PALE = "#E6D3B2"         # pale champagne — key metrics, emphasis
-LIGHT = "#FBF0DC"        # bright champagne — positive series in charts
-TEXT = "#F1E8D9"         # warm ivory — primary text
-MUTED = "#D8C7A9"        # muted beige — secondary text
+# Design tokens
+INK = "#171411"          # Obsidian application background
+CARD = "#211C18"         # Dark charcoal cards
+SURFACE = "#302920"      # Deep espresso secondary
+BRONZE = "#6B5842"       # Muted gold borders
+GOLD = "#C6AA7F"         # Warm champagne primary
+PALE = "#E6D3B2"         # Pale champagne key
+LIGHT = "#FBF0DC"        # Bright champagne positive
+TEXT = "#F1E8D9"         # Warm ivory primary
+MUTED = "#D8C7A9"        # Muted beige secondary
 
-# All chart series stay inside the champagne / bronze family. The extra stops
-# are tonal steps between the eight palette colours, used only for series that
-# must be distinguishable from one another.
+# Chart series stay
+# Tonal steps between
+# Distinguishable one
 _TONE_1 = "#D8C39E"
 _TONE_2 = "#A08969"
-_TONE_3 = "#8A7257"      # dark champagne — negative series in charts
+_TONE_3 = "#8A7257"      # Dark champagne negative
 _TONE_4 = "#756048"
 _TONE_5 = "#4A3D2F"
-_TONE_NEUTRAL = "#B9A98F"   # light bronze — neutral chart series
+_TONE_NEUTRAL = "#B9A98F"   # Light bronze neutral
 
-# Aliases kept for the existing chart/component call sites.
+# Aliases kept existing
 PRIMARY = GOLD
 ACCENT = GOLD
 FAINT = BRONZE
 
-# Chart neutrals use their own bronze step; MUTED stays light so UI text reads well.
+# Chart neutrals use
 SENTIMENT_COLORS = {"positive": LIGHT, "neutral": _TONE_NEUTRAL, "negative": BRONZE}
 EMOTION_COLORS = {
     "anger": _TONE_5,

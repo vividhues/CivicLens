@@ -26,6 +26,30 @@ def test_load_csv_handles_bom_and_semicolon_delimiter():
     assert frame.loc[0, "comment"] == "Good, clear process"
 
 
+def test_load_csv_preserves_clause_ids_as_text():
+    raw = b"comment,policy_clause,rating\nfirst comment,3.10,4\nsecond comment,3.1,5\n"
+    frame = load_dataframe(raw, "feedback.csv")
+
+    assert frame["policy_clause"].tolist() == ["3.10", "3.1"]
+    assert frame["rating"].tolist() == [4, 5]
+
+
+def test_numeric_clause_cells_are_flagged_as_lossy(tmp_path):
+    path = tmp_path / "numeric_clauses.xlsx"
+    pd.DataFrame({
+        "comment": ["first comment", "second comment"],
+        "policy_clause": [3.10, 3.1],
+    }).to_excel(path, index=False)
+
+    frame = load_dataframe(path.read_bytes(), path.name)
+
+    assert frame.attrs["numeric_clause_columns"] == ["policy_clause"]
+    from utils.profiler import profile_dataframe, validate_schema
+
+    issues = validate_schema(frame, profile_dataframe(frame))
+    assert any("stored as numbers" in message for _, message in issues)
+
+
 def test_load_csv_drops_exported_index_column():
     raw = b",text,group\n0,First comment here,A\n1,Second comment here,B\n"
     frame = load_dataframe(raw, "export.csv")

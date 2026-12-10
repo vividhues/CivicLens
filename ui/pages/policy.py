@@ -1,4 +1,4 @@
-"""Policy clause extraction and clause-level feedback mapping."""
+"""Policy clause extraction."""
 
 from __future__ import annotations
 
@@ -132,12 +132,27 @@ def render() -> None:
         ]
     )
     st.write("")
-    note(
-        "Clause matching uses lexical similarity between each comment and the extracted clause text. "
-        "A comment can relate to more than one clause, and a confident match still needs a human read. "
-        "Low match rates can reflect a policy that is written in very different language from the feedback.",
-        "info",
-    )
+    if mapping.mode == "column":
+        note(
+            "Clause IDs come from the dataset's own clause/section column. The policy document is used only "
+            "to describe each clause. Blank clause values remain unmapped.",
+            "info",
+        )
+        agreement = summary.get("reference_agreement") or {}
+        if agreement:
+            note(
+                f"The {agreement.get('method', 'selected')} matcher agrees with these supplied clause IDs on "
+                f"<strong>{agreement.get('pct', 0)}%</strong> of {agreement.get('n', 0):,} labelled comments. "
+                "This is how it would perform on this dataset without the clause column.",
+                "info",
+            )
+    else:
+        note(
+            "Clause matching uses lexical similarity between each comment and the extracted clause text. "
+            "A comment can relate to more than one clause, and a confident match still needs a human read. "
+            "Low match rates can reflect a policy that is written in very different language from the feedback.",
+            "info",
+        )
 
     if not mapping.clause_summaries:
         note("No comments passed the similarity threshold. Try lowering the clause threshold in Settings or using a clearer policy document.", "warn")

@@ -1,15 +1,4 @@
-"""Best Match 25 (BM25) implemented from scratch.
-
-CivicLens uses BM25 in two places:
-
-1. ``BM25Vectorizer`` turns documents into sparse BM25-weighted vectors that can
-   be fed to the same scikit-learn classifier as a TF-IDF baseline. This makes
-   an apples-to-apples "TF-IDF vs BM25" sentiment comparison possible.
-2. ``BM25Retriever`` ranks documents with the Okapi BM25 scoring function for
-   near-duplicate retrieval, clause matching and the retrieval benchmark.
-
-No external BM25 package is required.
-"""
+"""Best Match BM25."""
 
 from __future__ import annotations
 
@@ -34,13 +23,7 @@ __all__ = [
 
 
 class BM25Vectorizer(BaseEstimator, TransformerMixin):
-    """scikit-learn transformer producing L2-normalised Okapi BM25 weights.
-
-    Parameters mirror the classic Okapi BM25 settings. ``k1`` controls term
-    frequency saturation and ``b`` controls document-length normalisation.
-    The output can be used directly with ``LogisticRegression`` and other
-    linear models.
-    """
+    """Scikit-learn transformer producing."""
 
     def __init__(
         self,
@@ -113,7 +96,7 @@ class BM25Vectorizer(BaseEstimator, TransformerMixin):
 
 
 class BM25Retriever:
-    """Okapi BM25 document retriever with a small, dependency-free index."""
+    """Okapi BM25 document."""
 
     def __init__(
         self,
@@ -193,7 +176,7 @@ class BM25Retriever:
 
 
 class TfidfRetriever:
-    """Simple TF-IDF cosine retriever used as the comparison baseline."""
+    """Simple TF-IDF cosine."""
 
     def __init__(
         self,
@@ -238,7 +221,7 @@ def top_k_from_scores(
     k: int = 5,
     exclude: Iterable[int] | None = None,
 ) -> list[tuple[int, float]]:
-    """Return ``(index, score)`` pairs sorted by descending score."""
+    """Index score pairs."""
     scores = np.asarray(scores, dtype=float).copy()
     if exclude is not None:
         for idx in exclude:

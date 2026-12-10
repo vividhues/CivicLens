@@ -1,11 +1,4 @@
-"""Centralized logging for CivicLens.
-
-Configures a single root logger once so every module writes consistent,
-timestamped messages. The log level is controlled by the
-``CIVICLENS_LOG_LEVEL`` environment variable (default ``INFO``). Call
-:func:`setup_logging` at application startup; after that, modules simply do
-``from utils.logging import get_logger`` and ``logger = get_logger(__name__)``.
-"""
+"""Centralized logging CivicLens."""
 
 from __future__ import annotations
 
@@ -23,11 +16,7 @@ _HANDLER_INSTALLED = False
 
 
 def setup_logging(level: Optional[str] = None) -> logging.Logger:
-    """Configure the root logger and return it.
-
-    Safe to call multiple times; subsequent calls are no-ops unless the level
-    is explicitly changed.
-    """
+    """Configure root logger."""
     global _HANDLER_INSTALLED
     logger = logging.getLogger("civiclens")
 
@@ -48,7 +37,7 @@ def setup_logging(level: Optional[str] = None) -> logging.Logger:
 
 
 def get_logger(name: str) -> logging.Logger:
-    """Return a child logger for the given module name."""
+    """Child logger given."""
     return logging.getLogger("civiclens").getChild(name)
 
 

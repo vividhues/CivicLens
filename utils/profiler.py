@@ -1,8 +1,4 @@
-"""Automatic dataset profiling and adaptive capability detection.
-
-The profiler never forces an analysis module onto data that cannot support it.
-It reports *why* a module is unavailable so the UI can explain the decision.
-"""
+"""Automatic dataset profiling."""
 
 from __future__ import annotations
 
@@ -117,6 +113,11 @@ def _norm_name(name: str) -> str:
 def _has_hint(name: str, hints: Iterable[str]) -> bool:
     normalised = _norm_name(name)
     return any(hint in normalised for hint in hints)
+
+
+def is_clause_column(name: str) -> bool:
+    """True column name."""
+    return _has_hint(name, CLAUSE_HINTS)
 
 
 def _string_values(series: pd.Series) -> pd.Series:
@@ -277,7 +278,7 @@ class DatasetProfile:
 
 
 def normalize_sentiment_labels(values: pd.Series) -> pd.Series:
-    """Normalise common label encodings to positive/negative/neutral."""
+    """Normalise common label."""
     result: list[Any] = []
     for value in values:
         if value is None or (isinstance(value, float) and np.isnan(value)) or value is pd.NA:
@@ -318,14 +319,14 @@ def _detect_role(series: pd.Series, name: str, total: int) -> tuple[str, float, 
     else:
         avg_len, unique, unique_ratio, sample = 0.0, 0, 0.0, values
 
-    # Dates first (before numeric IDs and year-like columns).
+    # Dates first before
     date_ratio, date_unique = _parse_date_ratio(values)
     if _has_hint(name, DATE_HINTS) and date_ratio >= 0.45 and date_unique >= 2:
         return "date", min(0.99, 0.7 + date_ratio * 0.3), "Column name and parsed date values indicate time data."
     if date_ratio >= 0.85 and date_unique >= 3 and avg_len >= 6:
         return "date", min(0.95, 0.6 + date_ratio * 0.35), "Most sampled values parse as dates."
 
-    # Sentiment / emotion / constructiveness labels by name and allowed values.
+    # Sentiment emotion constructiveness
     if _has_hint(name, SENTIMENT_HINTS):
         normalised = normalize_sentiment_labels(sample)
         match = float(normalised.notna().mean()) if len(normalised) else 0.0
@@ -340,12 +341,12 @@ def _detect_role(series: pd.Series, name: str, total: int) -> tuple[str, float, 
         if match >= 0.6:
             return "constructiveness_label", 0.65 + match * 0.35, "Column name and values match constructiveness labels."
 
-    # Clause fields.
+    # Clause fields
     if _has_hint(name, CLAUSE_HINTS):
         if unique <= max(40, total * 0.4) or _label_match_ratio(sample, {"clause", "section"}) > 0:
             return "clause", 0.82, "Column name indicates a policy clause/section field."
 
-    # Rating (numeric or star-like) before generic numeric.
+    # Rating numeric star-like
     if _has_hint(name, RATING_HINTS) and unique <= 20:
         return "rating", 0.8, "Column name indicates a rating or score."
     if _is_numeric_dtype(series) and 2 <= unique <= 10:
@@ -353,13 +354,13 @@ def _detect_role(series: pd.Series, name: str, total: int) -> tuple[str, float, 
         if not numeric.empty and numeric.min() >= 0 and numeric.max() <= 10:
             return "rating", 0.55, "Numeric column with a small ordinal range."
 
-    # Category / location (low-cardinality strings).
+    # Category location low-cardinality
     if _has_hint(name, LOCATION_HINTS) and unique <= max(50, total * 0.35):
         return "location", 0.82, "Column name indicates geographic information."
     if _has_hint(name, CATEGORY_HINTS) and unique <= max(60, total * 0.4):
         return "category", 0.78, "Column name indicates a category or grouping field."
 
-    # Author / user IDs.
+    # Author user IDs
     if _has_hint(name, AUTHOR_HINTS) and avg_len <= 60:
         return "author", 0.85, "Column name indicates an author or respondent identifier."
     id_like = bool(
@@ -378,7 +379,7 @@ def _detect_role(series: pd.Series, name: str, total: int) -> tuple[str, float, 
     ):
         return "author", 0.42, "Short, repeating values look like respondent identifiers."
 
-    # Text: long-ish, mostly unique free text.
+    # Text long-ish mostly
     text_hint = _has_hint(name, TEXT_HINTS)
     if text_hint and avg_len >= 10:
         return "text", min(0.99, 0.65 + min(avg_len, 120) / 300), "Column name and free-text length indicate feedback text."
@@ -387,7 +388,7 @@ def _detect_role(series: pd.Series, name: str, total: int) -> tuple[str, float, 
     if avg_len >= 18 and unique_ratio >= 0.6 and len(values) >= 2:
         return "text", 0.5, "Moderately long, mostly unique text values."
 
-    # Low-cardinality strings become categories.
+    # Low-cardinality strings become
     if avg_len < 50 and unique <= max(30, total * 0.12) and unique_ratio < 0.45 and len(values) >= 2:
         return "category", 0.4, "Low-cardinality text values look like a grouping field."
 
@@ -493,7 +494,7 @@ def profile_dataframe(
         source_name=source_name,
     )
 
-    # Resolve duplicate detections with sensible priority.
+    # Resolve duplicate detections
     def best(role: str) -> ColumnProfile | None:
         candidates = [column for column in columns if column.role == role]
         return max(candidates, key=lambda column: column.confidence) if candidates else None
@@ -510,7 +511,7 @@ def profile_dataframe(
     profile.constructiveness_label_col = getattr(best("constructiveness_label"), "name", None)
     profile.rating_col = getattr(best("rating"), "name", None)
 
-    # Prevent the same column being used for two incompatible roles.
+    # Prevent column used
     used: dict[str, str] = {}
     for role in (
         "text_col",
@@ -555,7 +556,7 @@ def apply_overrides(
     policy_text: str | None = None,
     has_historical: bool = False,
 ) -> DatasetProfile:
-    """Return a copy with user-selected columns and refreshed capabilities."""
+    """Copy user-selected columns."""
     updated = copy.deepcopy(profile)
     field_map = {
         "text": "text_col",
@@ -574,6 +575,48 @@ def apply_overrides(
             setattr(updated, field_name, overrides[role] or None)
     updated.capabilities = _build_capabilities(updated, policy_text=policy_text, has_historical=has_historical)
     return updated
+
+
+def validate_schema(df: pd.DataFrame, profile: DatasetProfile) -> list[tuple[str, str]]:
+    """Level message checks."""
+    issues: list[tuple[str, str]] = []
+    if not profile.text_col or profile.text_col not in df.columns:
+        issues.append(("error", "No feedback text column was detected. Map one under Column mapping."))
+    else:
+        text = df[profile.text_col].astype("string").str.strip()
+        empty = int((text.isna() | text.eq("")).sum())
+        if empty:
+            ratio = empty / max(1, len(df))
+            level = "error" if ratio > 0.5 else "warn"
+            issues.append((level, f"{empty:,} rows have empty feedback text in '{profile.text_col}'."))
+    if len(df.columns) < 2:
+        issues.append(("warn", "Only one column is present; grouping and trend analyses need more."))
+    if profile.duplicate_rows:
+        issues.append(("warn", f"{profile.duplicate_rows:,} completely duplicated rows."))
+    cells = max(1, df.shape[0] * df.shape[1])
+    if profile.missing_cells / cells > 0.25:
+        issues.append(("warn", f"{profile.missing_cells / cells * 100:.0f}% of cells are empty."))
+    if profile.date_col and profile.date_col in df.columns:
+        parsed = pd.to_datetime(df[profile.date_col], errors="coerce", format="mixed")
+        bad = int(parsed.isna().sum() - df[profile.date_col].isna().sum())
+        if bad > 0:
+            issues.append(("warn", f"{bad:,} values in '{profile.date_col}' are not parseable dates."))
+    if profile.sentiment_label_col and profile.sentiment_label_col in df.columns:
+        normalized = normalize_sentiment_labels(df[profile.sentiment_label_col])
+        bad = int(normalized.isna().sum() - df[profile.sentiment_label_col].isna().sum())
+        if bad > 0:
+            issues.append(("warn", f"{bad:,} values in '{profile.sentiment_label_col}' are not recognisable sentiment labels."))
+    for column in df.attrs.get("numeric_clause_columns", []):
+        issues.append(
+            (
+                "warn",
+                f"Clause column '{column}' was stored as numbers, so IDs like 3.10 cannot be "
+                "distinguished from 3.1. Store the column as text and re-upload.",
+            )
+        )
+    if not issues:
+        issues.append(("ok", "Required fields are present and usable."))
+    return issues
 
 
 def describe_availability(profile: DatasetProfile) -> list[tuple[str, bool, str]]:

@@ -40,12 +40,12 @@ def test_every_page_renders_without_results(page):
 def test_sidebar_navigation_and_dialogs():
     at = _app()
 
-    at.selectbox(key="top_menu_Analysis").set_value("overview")
+    at.selectbox(key="top_menu_analysis").set_value("overview")
     at.run()
     assert at.session_state["page"] == "overview"
     assert not at.exception
 
-    at.button(key="top_exit").click()
+    at.button(key="footer_exit").click()
     at.run()
     assert at.session_state["show_exit"] is True
     keys = [button.key for button in at.button]
@@ -55,7 +55,7 @@ def test_sidebar_navigation_and_dialogs():
     at.run()
     assert at.session_state["show_exit"] is False
 
-    at.button(key="top_reset").click()
+    at.button(key="footer_reset").click()
     at.run()
     assert at.session_state["show_reset"] is True
     at.button(key="reset_cancel").click()
@@ -64,23 +64,16 @@ def test_sidebar_navigation_and_dialogs():
     assert not at.exception
 
 
-def test_settings_forms_validate_and_save():
+def test_settings_forms_save():
     at = _app()
     at.session_state["page"] = "settings"
     at.run()
 
-    at.number_input(key="as_max_rows").set_value(3_000)
+    at.number_input(key="as_n_topics").set_value(3)
     _click(at, "Save analysis settings")
     at.run()
-    assert at.session_state["settings"]["max_rows"] == 3_000
+    assert at.session_state["settings"]["n_topics"] == 3
     assert not at.exception
-
-    # The argument cap (1,500) exceeds this row cap, so the form must refuse it.
-    at.number_input(key="as_max_rows").set_value(900)
-    _click(at, "Save analysis settings")
-    at.run()
-    assert at.session_state["settings"]["max_rows"] == 3_000
-    assert any("argument cap" in str(item.value) for item in at.error)
 
     at.selectbox(key="as_similarity_method").set_value("bm25")
     _click(at, "Save model settings")
@@ -112,7 +105,7 @@ def test_groq_session_key_controls():
 
 
 def test_start_job_runs_the_pipeline_in_a_thread(toy_df, toy_profile, policy_text):
-    """Regression: start_job must not shadow the module-level threading import."""
+    """Regression start_job shadow."""
     at = AppTest.from_string(
         """
 import time
@@ -184,7 +177,7 @@ def test_review_integrity_page_renders(toy_df, toy_profile, toy_results, policy_
     assert not at.exception, [exception.value for exception in at.exception]
     assert not _page_errors(at)
 
-    # The page exposes the three analyses and a provider selector.
+    # Page exposes three
     assert any(widget.label == "General consensus" for widget in at.tabs)
     assert any(widget.label == "Bot-spam signals" for widget in at.tabs)
     assert any(widget.label == "Constructive criticism" for widget in at.tabs)

@@ -1,4 +1,4 @@
-"""Focused comment explorer reused by the Evidence dashboard."""
+"""Focused comment explorer."""
 
 from ui.pages import overview
 

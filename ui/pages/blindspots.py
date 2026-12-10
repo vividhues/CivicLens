@@ -1,4 +1,4 @@
-"""Potential blind spots: rare, distinctive, evidence-rich themes for review."""
+"""Potential blind spots."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Focused model-comparison view reused by the Evidence dashboard."""
+"""Focused model-comparison view."""
 
 from ui.pages import overview
 

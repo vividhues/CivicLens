@@ -1,4 +1,4 @@
-"""TF-IDF vs Okapi BM25 comparison."""
+"""TF-IDF vs Okapi."""
 
 from __future__ import annotations
 
@@ -192,7 +192,7 @@ def _render_retrieval(bench: dict) -> None:
 
 
 def _render_four_way_comparison(df: pd.DataFrame) -> None:
-    """Compare TF-IDF, BM25, RoBERTa and DistilRoBERTa in one table."""
+    """Compare TF-IDF BM25."""
     section(
         "Four-model sentiment comparison",
         "All four sentiment implementations score the same feedback. Transformer models may download on first use.",
@@ -202,7 +202,7 @@ def _render_four_way_comparison(df: pd.DataFrame) -> None:
         labels = df["reference_sentiment_label"].astype(str).tolist()
     st.caption(
         "TF-IDF, BM25, RoBERTa and DistilRoBERTa use the same feedback rows. TF-IDF and BM25 use supplied labels, or clearly-marked weak lexicon labels when references are absent. "
-        "Accuracy and macro-F1 are shown only against supplied reference labels."
+        "Accuracy and macro-F1 are shown only against supplied reference labels; TF-IDF/BM25 scores are cross-validated out-of-sample, while transformer scores are from a pretrained held-out model."
     )
     if st.button("Run all four sentiment models", type="primary", key="run_four_way_sentiment_comparison"):
         with st.spinner("Running TF-IDF, BM25, RoBERTa and DistilRoBERTa..."):

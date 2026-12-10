@@ -1,12 +1,4 @@
-"""Sentiment analysis backends.
-
-Backends
---------
-tfidf        TF-IDF + Logistic Regression trained on supplied labels.
-bm25         Best Match 25 features + Logistic Regression (the comparator).
-    roberta      RoBERTa (Twitter sentiment) via HuggingFace.
-    distilroberta DistilRoBERTa/DistilBERT-family sentiment via HuggingFace.
-"""
+"""Sentiment analysis backends."""
 
 from __future__ import annotations
 
@@ -15,9 +7,9 @@ import os
 from dataclasses import dataclass, field
 from typing import Sequence
 
-# This application uses the PyTorch Transformers backend. Explicitly disable
-# optional TensorFlow discovery so stale TensorFlow installations cannot be
-# imported while loading a text-classification pipeline.
+# Application uses PyTorch
+# Optional TensorFlow discovery
+# Imported loading text-classification
 os.environ.setdefault("USE_TF", "0")
 os.environ.setdefault("USE_TORCH", "1")
 
@@ -25,6 +17,7 @@ import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 
 from .bm25 import BM25Vectorizer
@@ -54,7 +47,7 @@ class BaseSentimentAnalyzer:
 
 
 class SklearnSentimentAnalyzer(BaseSentimentAnalyzer):
-    """TF-IDF or BM25 features with a balanced Logistic Regression head."""
+    """TF-IDF BM25 features."""
 
     def __init__(self, method: str = "tfidf", max_features: int | None = 12_000, C: float = 2.0) -> None:
         if method not in {"tfidf", "bm25"}:
@@ -133,7 +126,7 @@ class SklearnSentimentAnalyzer(BaseSentimentAnalyzer):
         )
 
     def top_features(self, n: int = 8) -> dict[str, list[str]]:
-        """Return the strongest vocabulary terms per class (transparency aid)."""
+        """Strongest vocabulary terms."""
         if self.pipeline is None:
             return {}
         vectorizer = self.pipeline.named_steps["vectorizer"]
@@ -148,14 +141,7 @@ class SklearnSentimentAnalyzer(BaseSentimentAnalyzer):
 
 
 class HFTransformerSentimentAnalyzer(BaseSentimentAnalyzer):
-    """Base class for HuggingFace transformer sentiment models.
-
-    Subclasses set ``_default_model`` (a public HuggingFace model id) and
-    ``_label_map`` (raw label id -> CivicLens label). Pipeline loading,
-    batching, truncation and probability normalisation are shared so every
-    transformer backend behaves identically and degrades gracefully when the
-    transformers/torch stack is unavailable.
-    """
+    """Base class HuggingFace."""
 
     name = "hf_transformer"
     display_name = "HuggingFace Transformer"
@@ -179,10 +165,10 @@ class HFTransformerSentimentAnalyzer(BaseSentimentAnalyzer):
             import torch
             from transformers import pipeline  # type: ignore
 
-            # NVIDIA CUDA and AMD ROCm are both exposed through torch.cuda.
-            # Intel GPUs are exposed through torch.xpu in current PyTorch
-            # builds. Passing a torch.device also lets Transformers move the
-            # model correctly for non-CUDA accelerators.
+            # NVIDIA CUDA AMD
+            # Intel GPUs exposed
+            # Builds
+            # Model correctly non-CUDA
             if torch.cuda.is_available():
                 device = 0
             elif hasattr(torch, "xpu") and torch.xpu.is_available():
@@ -249,12 +235,7 @@ class HFTransformerSentimentAnalyzer(BaseSentimentAnalyzer):
 
 
 class RoberTaSentimentAnalyzer(HFTransformerSentimentAnalyzer):
-    """RoBERTa sentiment classifier trained on Twitter data.
-
-    The default model ``cardiffnlp/twitter-roberta-base-sentiment-latest``
-    predicts negative / neutral / positive and is well suited to short
-    public-feedback comments.
-    """
+    """RoBERTa sentiment classifier."""
 
     name = "roberta"
     display_name = "RoBERTa (Twitter sentiment)"
@@ -270,12 +251,7 @@ class RoberTaSentimentAnalyzer(HFTransformerSentimentAnalyzer):
 
 
 class DistilbertSentimentAnalyzer(HFTransformerSentimentAnalyzer):
-    """DistilBERT sentiment classifier fine-tuned on SST-2.
-
-    The default model ``distilbert-base-uncased-finetuned-sst-2-english``
-    predicts negative / positive only (no neutral), so the neutral probability
-    is reported as 0.0 and the label is always one of the two polarities.
-    """
+    """DistilBERT sentiment classifier."""
 
     name = "distilbert"
     display_name = "DistilBERT (SST-2 sentiment)"
@@ -289,11 +265,7 @@ class DistilbertSentimentAnalyzer(HFTransformerSentimentAnalyzer):
 
 
 class DistilRoBERTaSentimentAnalyzer(DistilbertSentimentAnalyzer):
-    """Compatibility name for the DistilRoBERTa sentiment backend.
-
-    The default checkpoint remains the stable SST-2 DistilBERT checkpoint;
-    callers may provide a DistilRoBERTa checkpoint through ``model_name``.
-    """
+    """Compatibility name DistilRoBERTa."""
 
     name = "distilroberta"
     display_name = "DistilRoBERTa / DistilBERT sentiment"
@@ -305,12 +277,7 @@ def build_sentiment_analyzer(
     labels: Sequence[str] | None = None,
     transformer_model: str | None = None,
 ) -> tuple[BaseSentimentAnalyzer, list[str]]:
-    """Build a sentiment backend, returning ``(analyzer, warnings)``.
-
-    Supported backends: ``tfidf``, ``bm25``, ``roberta``, ``distilroberta``.
-    ``distilbert`` remains an alias for existing configurations.
-    ``tfidf`` and ``bm25`` require labelled training examples.
-    """
+    """Build sentiment backend."""
     backend = (backend or "tfidf").lower()
     warnings: list[str] = []
     if backend == "auto":
@@ -337,6 +304,29 @@ def build_sentiment_analyzer(
         analyzer = _TRANSFORMER_BACKENDS[backend](model_name=transformer_model)
         return analyzer, warnings
     raise ValueError(f"Unknown sentiment backend: {backend}")
+
+
+def out_of_sample_predictions(
+    texts: Sequence[str],
+    labels: Sequence[str],
+    method: str = "tfidf",
+    max_splits: int = 5,
+    random_state: int = 42,
+) -> tuple[list[str], int] | None:
+    """Cross-validated predictions number."""
+    frame = pd.DataFrame({"text": [str(text or "") for text in texts], "label": [str(label) for label in labels]})
+    frame = frame[frame["label"].isin(SENTIMENT_LABELS)]
+    frame = frame[frame["text"].str.strip().str.len() > 0]
+    if frame["label"].nunique() < 2:
+        return None
+    counts = frame["label"].value_counts()
+    n_splits = min(max_splits, int(counts.min()))
+    if n_splits < 2:
+        return None
+    splitter = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    pipeline = SklearnSentimentAnalyzer(method=method)._build_pipeline()
+    predictions = cross_val_predict(pipeline, frame["text"].tolist(), frame["label"].tolist(), cv=splitter)
+    return [str(label) for label in predictions], int(n_splits)
 
 
 def summarize_sentiment(labels: Sequence[str], polarity: Sequence[float] | None = None) -> dict:

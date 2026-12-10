@@ -1,4 +1,4 @@
-"""Session-state helpers shared by every page."""
+"""Session-state helpers shared."""
 
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ _ENV_LOADED = False
 
 
 def _load_env_file() -> None:
-    """Load ``.env`` once so provider settings are visible to the UI helpers."""
+    """Load env once."""
     global _ENV_LOADED
     if _ENV_LOADED:
         return
@@ -115,7 +115,7 @@ def init_state() -> None:
             st.session_state[key] = value.copy() if isinstance(value, (dict, list)) else value
     if not st.session_state.get("settings"):
         st.session_state["settings"] = dict(DEFAULT_SETTINGS)
-    # Fill any settings added after the session started.
+    # Fill settings added
     for key, value in DEFAULT_SETTINGS.items():
         st.session_state["settings"].setdefault(key, value)
 
@@ -205,7 +205,7 @@ def get_results() -> dict | None:
 
 
 def start_job(df: pd.DataFrame, text_col: str, profile: DatasetProfile, policy_text: str | None, config: dict) -> dict:
-    """Start the pipeline in a background thread so the UI can show progress."""
+    """Start pipeline background."""
     from analysis.pipeline import run_pipeline
 
     job: dict[str, Any] = {
@@ -240,7 +240,7 @@ def start_job(df: pd.DataFrame, text_col: str, profile: DatasetProfile, policy_t
         except AnalysisCancelled:
             job["cancelled"] = True
             job["error"] = "Analysis stopped by the user."
-        except Exception as exc:  # surface a readable message in the UI
+        except Exception as exc:  # Surface readable message
             job["error"] = f"{type(exc).__name__}: {exc}"
         finally:
             job["finished"] = True
@@ -287,13 +287,13 @@ DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
 
 
 def report_provider() -> str:
-    """Return the selected reporting provider, defaulting to Groq."""
+    """Selected reporting provider."""
     provider = str(st.session_state.get("report_provider") or "groq").strip().lower()
     return provider if provider in {"groq", "ollama"} else "groq"
 
 
 def ollama_base_url() -> str:
-    """Session value first, then ``OLLAMA_BASE_URL``, then localhost."""
+    """Session value first."""
     value = str(st.session_state.get("ollama_base_url") or "").strip()
     if not value:
         value = (os.getenv("OLLAMA_BASE_URL") or "").strip()

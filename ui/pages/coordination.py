@@ -1,4 +1,4 @@
-"""Similarity concentrations and potential coordination-risk review."""
+"""Similarity concentrations potential."""
 
 from __future__ import annotations
 

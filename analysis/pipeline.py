@@ -1,4 +1,4 @@
-"""End-to-end adaptive analysis pipeline."""
+"""End-to-end adaptive analysis."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from .arguments import extract_arguments
 from .blindspots import detect_blind_spots
 from .clause_mapping import (
     add_clause_columns,
+    evaluate_clause_mapping,
     extract_clauses,
     map_comments_to_clauses,
     map_from_clause_column,
@@ -103,23 +104,18 @@ _PREDICTED_COLUMNS = (
 
 
 class AnalysisCancelled(Exception):
-    """Raised when the user cancels a running analysis."""
+    """Raised user cancels."""
 
 
 def _run_with_timeout(func: Callable[[], object], timeout_seconds: float) -> object:
-    """Run a model call without allowing it to block the analysis indefinitely.
-
-    A daemon thread is intentional here: model downloads/inference cannot be
-    safely interrupted in Python, but an overdue optional model must not stop
-    the rest of the analysis from completing.
-    """
+    """Run model call."""
     result: list[object] = []
     error: list[BaseException] = []
 
     def run() -> None:
         try:
             result.append(func())
-        except BaseException as exc:  # propagate model errors on the caller thread
+        except BaseException as exc:  # Propagate model errors
             error.append(exc)
 
     worker = threading.Thread(target=run, daemon=True)
@@ -133,7 +129,7 @@ def _run_with_timeout(func: Callable[[], object], timeout_seconds: float) -> obj
 
 
 def _preserve_original_columns(frame: pd.DataFrame) -> pd.DataFrame:
-    """Rename dataset columns that would collide with predicted columns."""
+    """Rename dataset columns."""
     renamed = frame.copy()
     for column in _PREDICTED_COLUMNS:
         if column not in renamed.columns:
@@ -172,7 +168,7 @@ def run_pipeline(
     progress_cb: Callable[[int, int, str], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
 ) -> dict:
-    """Run all enabled modules and return a structured evidence bundle."""
+    """Run enabled modules."""
     started = time.perf_counter()
     cfg = {**DEFAULT_CONFIG, **(config or {})}
     warnings: list[str] = []
@@ -182,7 +178,7 @@ def run_pipeline(
     if not text_col or text_col not in df.columns:
         raise ValueError("Select a valid feedback text column before running the analysis.")
 
-    # Planned steps for the progress bar.
+    # Planned steps progress
     optional_steps = [
         bool(cfg.get("enable_emotion")),
         bool(cfg.get("enable_constructiveness")),
@@ -226,15 +222,15 @@ def run_pipeline(
 
     work = work.reset_index(drop=True)
     work["_row_id"] = np.arange(len(work))
-    # Capture reference labels before collision handling renames dataset columns.
+    # Capture reference labels
     reference_sentiment, reference_emotion, reference_constructive = _reference_labels(work, profile)
     if profile.clause_col and profile.clause_col in work.columns:
-        work["reference_clause_id"] = work[profile.clause_col]
+        work["reference_clause_id"] = work[profile.clause_col].map(clean_text)
     work = _preserve_original_columns(work)
     texts = work["analysis_text"].astype(str).tolist()
     n_docs = len(texts)
 
-    # ------------------------------------------------------------------ sentiment
+    # Sentiment
     requested_backend = str(cfg.get("sentiment_backend") or "tfidf").lower()
     backend = requested_backend
     sentiment_warnings: list[str] = []
@@ -260,7 +256,7 @@ def run_pipeline(
                 f"{requested_backend.upper()} sentiment needs a labelled sentiment column "
                 "(at least 6 labelled rows); falling back to a transformer backend."
             )
-            # Try transformer fallbacks in preference order.
+            # Try transformer fallbacks
             if not (_try_transformer("roberta") or _try_transformer("distilroberta")):
                 sentiment_warnings.append("Sentiment analysis skipped: no labelled data and no transformer backend available.")
         else:
@@ -284,7 +280,7 @@ def run_pipeline(
                     sentiment_warnings.append("Sentiment analysis skipped: training failed and no transformer backend available.")
     elif requested_backend in {"roberta", "distilroberta", "distilbert"}:
         if not _try_transformer(requested_backend):
-            # Fall back to supervised backends if labels are available.
+            # Fall back supervised
             if reference_sentiment is not None and reference_sentiment.notna().sum() >= 6:
                 labelled_mask = reference_sentiment.notna()
                 train_texts = work.loc[labelled_mask, "analysis_text"].tolist()
@@ -325,7 +321,7 @@ def run_pipeline(
                 sentiment_warnings.append("Sentiment analysis skipped: no labelled data and no transformer backend available.")
 
     if analyzer is None:
-        # Create a neutral placeholder result so downstream columns still exist.
+        # Create neutral placeholder
         from analysis.sentiment import SENTIMENT_LABELS
 
         n = len(texts)
@@ -384,7 +380,7 @@ def run_pipeline(
     warnings.extend(sentiment_warnings)
     sentiment_summary = summarize_sentiment(sentiment.labels, sentiment.polarity)
 
-    # -------------------------------------------------------------------- emotion
+    # Emotion
     emotion = None
     emotion_summary = None
     if cfg.get("enable_emotion"):
@@ -402,8 +398,8 @@ def run_pipeline(
             emotion_summary = summarize_emotion(emotion.labels)
             warnings.extend(emotion_warnings)
         except Exception as exc:
-            # Keep the pipeline useful offline while explicitly recording that
-            # the handoff's transformer emotion model was unavailable.
+            # Keep pipeline useful
+            # Handoff's transformer emotion
             reason = "exceeded the 50-second limit" if isinstance(exc, TimeoutError) else str(exc)
             warnings.append(f"Transformer emotion unavailable ({reason}); using the transparent fallback.")
             try:
@@ -415,7 +411,7 @@ def run_pipeline(
             except Exception as fallback_exc:
                 warnings.append(f"Emotion analysis skipped: {fallback_exc}")
 
-    # ------------------------------------------------------------ constructiveness
+    # Constructiveness
     constructiveness = None
     constructiveness_summary = None
     if cfg.get("enable_constructiveness"):
@@ -432,7 +428,7 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Constructiveness analysis skipped: {exc}")
 
-    # ---------------------------------------------------------------------- topics
+    # Topics
     topics = None
     topic_summary = None
     if cfg.get("enable_topics") and n_docs >= 4:
@@ -451,7 +447,7 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Topic discovery skipped: {exc}")
 
-    # -------------------------------------------------------------------- temporal
+    # Temporal
     temporal = None
     temporal_summary = None
     if cfg.get("enable_temporal") and profile.date_col and profile.date_col in work.columns:
@@ -469,7 +465,7 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Temporal analysis skipped: {exc}")
 
-    # ----------------------------------------------------------------- coordination
+    # Coordination
     coordination = None
     coordination_summary = None
     if cfg.get("enable_coordination") and n_docs >= 8:
@@ -490,50 +486,71 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Coordination-risk analysis skipped: {exc}")
 
-    # ---------------------------------------------------------------- clause mapping
+    # Clause mapping
     clause_mapping = None
     clause_summary = None
     clause_ids: list[str] | None = None
     if cfg.get("enable_clause_mapping"):
         tick("Mapping policy clauses")
         try:
-            clause_texts = extract_clauses(policy_text) if policy_text and str(policy_text).strip() else []
-            if clause_texts:
+            policy_clauses = extract_clauses(policy_text) if policy_text and str(policy_text).strip() else []
+            if "reference_clause_id" in work.columns:
+                clause_values = work["reference_clause_id"].fillna("").astype(str)
+            elif profile.clause_col and profile.clause_col in work.columns:
+                clause_values = work[profile.clause_col].fillna("").astype(str)
+            else:
+                clause_values = None
+            # Supplied clause column
+            if clause_values is not None and clause_values.str.strip().ne("").any():
+                clause_mapping = map_from_clause_column(
+                    texts,
+                    clause_values.tolist(),
+                    sentiment_labels=sentiment.labels,
+                    constructiveness_scores=constructiveness.scores if constructiveness is not None else None,
+                    clause_texts=policy_clauses,
+                )
+                if policy_clauses:
+                    # Diagnostic how well
+                    # Dataset's labels clause
+                    comparison = map_comments_to_clauses(
+                        texts,
+                        policy_clauses,
+                        sentiment_labels=sentiment.labels,
+                        constructiveness_scores=constructiveness.scores if constructiveness is not None else None,
+                        method=str(cfg.get("similarity_method", "tfidf")),
+                        min_similarity=float(cfg.get("clause_min_similarity", 0.08)),
+                    )
+                    agreement = evaluate_clause_mapping(
+                        comparison.assignments,
+                        clause_values.tolist(),
+                        [clause["clause_id"] for clause in policy_clauses],
+                    )
+                    if agreement:
+                        agreement["method"] = comparison.method.upper()
+                        clause_mapping.summary["reference_agreement"] = agreement
+            elif policy_clauses:
                 clause_mapping = map_comments_to_clauses(
                     texts,
-                    clause_texts,
+                    policy_clauses,
                     sentiment_labels=sentiment.labels,
                     constructiveness_scores=constructiveness.scores if constructiveness is not None else None,
                     method=str(cfg.get("similarity_method", "tfidf")),
                     min_similarity=float(cfg.get("clause_min_similarity", 0.08)),
                 )
-                clause_summary = clause_mapping.summary
-                warnings.extend(clause_mapping.warnings)
-            elif profile.clause_col and (profile.clause_col in work.columns or "reference_clause_id" in work.columns):
-                clause_values = (
-                    work[profile.clause_col]
-                    if profile.clause_col in work.columns
-                    else work["reference_clause_id"]
-                )
-                clause_mapping = map_from_clause_column(
-                    texts,
-                    clause_values.fillna("").astype(str).tolist(),
-                    sentiment_labels=sentiment.labels,
-                    constructiveness_scores=constructiveness.scores if constructiveness is not None else None,
-                )
-                clause_summary = clause_mapping.summary
-                warnings.extend(clause_mapping.warnings)
             else:
+                clause_mapping = None
                 warnings.append(
                     "Clause mapping was enabled but no policy document or clause column was available."
                 )
             if clause_mapping is not None:
+                clause_summary = clause_mapping.summary
+                warnings.extend(clause_mapping.warnings)
                 work = add_clause_columns(work, clause_mapping, text_col="analysis_text")
                 clause_ids = clause_mapping.assignments
         except Exception as exc:
             warnings.append(f"Clause mapping skipped: {exc}")
 
-    # -------------------------------------------------------------------- arguments
+    # Arguments
     arguments = None
     argument_summary = None
     if cfg.get("enable_arguments"):
@@ -564,7 +581,7 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Argument extraction skipped: {exc}")
 
-    # ------------------------------------------------------------------- blindspots
+    # Blindspots
     blindspots = None
     blindspot_summary = None
     if cfg.get("enable_blindspots") and n_docs >= 15:
@@ -591,7 +608,7 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Blind-spot scoring skipped: {exc}")
 
-    # -------------------------------------------------------------------- historical
+    # Historical
     historical = None
     historical_summary = None
     if cfg.get("historical_texts"):
@@ -616,7 +633,7 @@ def run_pipeline(
 
     tick("Building the evidence summary")
 
-    # Category breakdown (only if a category column exists).
+    # Category breakdown category
     category_breakdown = pd.DataFrame()
     if profile.category_col and profile.category_col in work.columns:
         try:
@@ -637,7 +654,7 @@ def run_pipeline(
             warnings.append(f"Category breakdown skipped: {exc}")
 
     elapsed = time.perf_counter() - started
-    # De-duplicate warnings while preserving order.
+    # De-duplicate warnings preserving
     unique_warnings = list(dict.fromkeys(str(warning) for warning in warnings if warning))
     overview = {
         "n_rows_uploaded": int(len(df)),

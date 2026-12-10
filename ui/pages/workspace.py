@@ -1,4 +1,4 @@
-"""Short workflow guide opened from the footer."""
+"""Short workflow guide."""
 
 from __future__ import annotations
 

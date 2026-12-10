@@ -1,15 +1,4 @@
-"""TF-IDF vs Best Match 25 (BM25) benchmarks.
-
-Two complementary measurements are provided:
-
-1. Sentiment classification: identical Logistic Regression heads, identical
-   labels, identical split. Only the document representation changes.
-2. Partial-query retrieval: a synthetic robustness benchmark where a fragment
-   of a real comment (tokens dropped and shuffled) must retrieve the original.
-   This is a proxy, not a labelled relevance benchmark.
-
-The UI explains both limitations next to the numbers.
-"""
+"""TF-IDF vs Best."""
 
 from __future__ import annotations
 
@@ -105,7 +94,7 @@ def sentiment_benchmark(
     run_cv: bool = True,
     label_source: str = "provided labels",
 ) -> dict:
-    """Compare TF-IDF and BM25 sentiment classifiers on the same split."""
+    """Compare TF-IDF BM25."""
     frame = pd.DataFrame({"text": [str(text or "") for text in texts], "label": [str(label) for label in labels]})
     frame = frame[frame["label"].isin(SENTIMENT_LABELS)]
     frame = frame[frame["text"].str.strip().str.len() > 0]
@@ -129,7 +118,7 @@ def sentiment_benchmark(
     if len(frame) > 10_000:
         warnings.append("Large benchmark: cross-validation may take a while.")
 
-    # Keep the split stratified where possible, then degrade gracefully.
+    # Keep split stratified
     try:
         train_texts, test_texts, train_labels, test_labels = train_test_split(
             frame["text"].tolist(),
@@ -220,11 +209,7 @@ def sentiment_benchmark(
 
 
 def weak_sentiment_labels(texts: Sequence[str]) -> list[str]:
-    """Generate clearly-labelled weak labels for demonstration only.
-
-    Uses a simple keyword heuristic from the lexicon module. This is intended
-    for demonstration benchmarks only, not as a substitute for human labels.
-    """
+    """Generate clearly-labelled weak."""
     labels: list[str] = []
     for text in texts:
         tokens = set(tokenize(clean_text(text), remove_stopwords=False))
@@ -248,14 +233,8 @@ def compare_sentiment_models(
     *,
     transformer_model: str | None = None,
 ) -> dict:
-    """Run the four handoff sentiment backends on the same comments.
-
-    TF-IDF and BM25 use supplied labels, or clearly-marked weak lexicon labels
-    when references are absent. RoBERTa and DistilBERT can score unlabelled
-    comments. A missing optional transformer is represented as a model-level
-    error instead of preventing the other models from being compared.
-    """
-    from analysis.sentiment import build_sentiment_analyzer
+    """Run four handoff."""
+    from analysis.sentiment import build_sentiment_analyzer, out_of_sample_predictions
 
     clean_texts = [str(text or "") for text in texts]
     reference_labels = None
@@ -293,13 +272,29 @@ def compare_sentiment_models(
                 }
             )
             if reference_labels is not None:
-                row["accuracy"] = round(
-                    float(np.mean(np.asarray(result.labels) == np.asarray(reference_labels))), 4
-                )
-                row["macro_f1"] = round(
-                    float(f1_score(reference_labels, result.labels, labels=list(SENTIMENT_LABELS), average="macro", zero_division=0)),
-                    4,
-                )
+                evaluation = "held-out pretrained model"
+                evaluation_labels: list[str] | None = result.labels
+                if backend in {"tfidf", "bm25"}:
+                    cross_validated = out_of_sample_predictions(
+                        clean_texts, reference_labels, method=backend
+                    )
+                    if cross_validated is None:
+                        evaluation_labels = None
+                        warnings.append(
+                            f"{backend}: too few labelled rows per class for cross-validated metrics."
+                        )
+                    else:
+                        evaluation_labels, folds = cross_validated
+                        evaluation = f"{folds}-fold cross-validation"
+                if evaluation_labels is not None and len(evaluation_labels) == len(reference_labels):
+                    row["evaluation"] = evaluation
+                    row["accuracy"] = round(
+                        float(np.mean(np.asarray(evaluation_labels) == np.asarray(reference_labels))), 4
+                    )
+                    row["macro_f1"] = round(
+                        float(f1_score(reference_labels, evaluation_labels, labels=list(SENTIMENT_LABELS), average="macro", zero_division=0)),
+                        4,
+                    )
         except Exception as exc:
             row["error"] = str(exc)
             warnings.append(f"{backend}: {exc}")
@@ -323,7 +318,7 @@ def retrieval_benchmark(
     dropout: float = 0.35,
     min_tokens: int = 8,
 ) -> dict:
-    """Partial-query retrieval comparison for TF-IDF cosine vs Okapi BM25."""
+    """Partial-query retrieval comparison."""
     documents = [str(text or "") for text in texts]
     eligible = [
         idx

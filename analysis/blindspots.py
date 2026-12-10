@@ -1,18 +1,4 @@
-"""Potential blind-spot / rare-insight detection.
-
-Revised scoring construct (representation/equity factor removed):
-
-    PBS(c) = N(c) × A(c) × S(c) × I(c)
-
-    N = novelty of the theme relative to other themes
-    A = confidence (discounted when potential coordination is present)
-    S = specificity / evidence strength
-    I = potential impact indicator (negative share, constructiveness, emotion)
-
-This is a proposed prioritisation construct, not a validated measure of
-importance. Rare does not automatically mean important. The module analyses
-only evidence present in the uploaded dataset.
-"""
+"""Potential blind-spot rare-insight."""
 
 from __future__ import annotations
 
@@ -238,7 +224,7 @@ def detect_blind_spots(
         item["relative_score"] = round(item["score"] / max_score * 100, 1) if max_score > 0 else 0.0
         item["surfaced"] = rank <= top_k
 
-    # Low-probability but specific comments are useful review candidates too.
+    # Low-probability specific comments
     topic_label_by_id = {int(info["id"]): info["label"] for info in topics.topic_info}
     outliers: list[dict] = []
     probabilities = topics.probabilities

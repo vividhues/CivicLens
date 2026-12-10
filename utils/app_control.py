@@ -1,4 +1,4 @@
-"""Process and session controls, including a real Streamlit shutdown."""
+"""Process session controls."""
 
 from __future__ import annotations
 
@@ -32,12 +32,7 @@ def _read_pid() -> int | None:
 
 
 def ensure_pid_file() -> None:
-    """Record this server process for the in-app Exit control.
-
-    The file is written at startup, not only at shutdown, because the main use
-    case is a server whose browser tab was closed without pressing Exit. Set
-    ``CIVICLENS_DISABLE_PID_FILE=1`` for read-only installs.
-    """
+    """Record server process."""
     if os.environ.get("CIVICLENS_DISABLE_PID_FILE") == "1":
         return
     if _read_pid() == os.getpid():
@@ -46,7 +41,7 @@ def ensure_pid_file() -> None:
 
 
 def _clear_pid_file() -> None:
-    """Remove the pid file only if it still refers to this process."""
+    """Remove pid file."""
     if _read_pid() != os.getpid():
         return
     try:
@@ -56,7 +51,7 @@ def _clear_pid_file() -> None:
 
 
 def reset_session(keep_dataset: bool = False) -> None:
-    """Clear analysis results and page-local state without touching the server."""
+    """Clear analysis results."""
     clear_analysis()
     for key in (
         "analysis_job",
@@ -87,9 +82,9 @@ def reset_session(keep_dataset: bool = False) -> None:
             "historical_upload_signature",
         ):
             st.session_state.pop(key, None)
-        # Upload widgets are cleared on the next Data page render, before they
-        # are instantiated. Removing their keys here could fail when the dialog
-        # is opened from the page that owns them.
+        # Upload widgets cleared
+        # Are instantiated
+        # Opened page owns
         st.session_state["_clear_upload_widgets"] = True
     st.session_state["show_reset"] = False
 
@@ -99,10 +94,10 @@ def _terminate(delay: float = 0.8) -> None:
     pid = os.getpid()
     _clear_pid_file()
     try:
-        # On Windows os.kill(SIGTERM) terminates the process immediately; on
-        # POSIX it lets Streamlit begin a clean shutdown.
+        # Windows os.kill SIGTERM
+        # POSIX lets Streamlit
         os.kill(pid, signal.SIGTERM)
-        # Give Streamlit a moment to unwind before the hard fallback.
+        # Give Streamlit moment
         time.sleep(2.0)
     except Exception:
         pass
@@ -110,12 +105,7 @@ def _terminate(delay: float = 0.8) -> None:
 
 
 def request_shutdown(delay: float = 0.8) -> None:
-    """Kill the Streamlit server process from a daemon thread.
-
-    A browser tab cannot reliably close a server, so this actually terminates
-    the Python process that is running Streamlit. It is intentionally explicit
-    and behind a confirmation dialog.
-    """
+    """Kill Streamlit server."""
     _write_pid()
     threading.Thread(target=_terminate, args=(delay,), name="civiclens-shutdown", daemon=True).start()
 

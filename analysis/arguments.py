@@ -1,9 +1,4 @@
-"""Lightweight claim/reason extraction and an interactive argument graph.
-
-This is deliberately rule-based: it extracts observable claim-like and
-reason-like sentences and groups paraphrases. It is not a trained argument
-mining model, and the UI labels it as an exploratory view.
-"""
+"""Lightweight claim/reason extraction."""
 
 from __future__ import annotations
 
@@ -21,7 +16,7 @@ from .clause_mapping import infer_stance
 from .lexicon import ALTERNATIVE_MARKERS, CLAIM_CUES, CONCERN_MARKERS, REASON_MARKERS
 from .preprocess import clean_text, normalize_text, split_sentences, truncate
 
-try:  # networkx is a core dependency; degrade gracefully if missing.
+try:  # Networkx core dependency
     import networkx as nx
 
     NETWORKX_AVAILABLE = True
@@ -35,7 +30,7 @@ _SPACY_ATTEMPTED = False
 
 
 def _spacy_annotations(text: str) -> tuple[list[dict], list[dict], str | None]:
-    """Return optional NER and dependency edges without making spaCy required."""
+    """Optional NER dependency."""
     global _SPACY_NLP, _SPACY_ATTEMPTED
     if not _SPACY_ATTEMPTED:
         _SPACY_ATTEMPTED = True
@@ -95,7 +90,7 @@ def _extract_reasons(sentences: list[str], claim: str) -> list[str]:
             continue
         if any(marker in lowered for marker in ALTERNATIVE_MARKERS) and len(reasons) < 2:
             reasons.append(sentence)
-    # Pull out explicit "because ..." fragments even inside the claim sentence.
+    # Pull out explicit
     for match in re.finditer(r"\b(?:because|since|due to|as)\b(.{10,220})", claim, flags=re.IGNORECASE):
         fragment = match.group(0).strip(" ,;")
         if fragment and fragment.lower() not in {reason.lower() for reason in reasons}:
@@ -311,13 +306,7 @@ def _build_graph(clusters: list[dict], max_claims: int = 24) -> dict:
 
 
 def build_networkx_graph(clusters: Sequence[dict]):
-    """Build a NetworkX DiGraph from argument clusters.
-
-    Nodes represent claims, stances, reasons and clauses. Edges represent
-    ``leans`` (claim → stance), ``supported by`` (claim → reason) and
-    ``concerns`` (claim → clause) relationships. Returns ``None`` when
-    NetworkX is not installed.
-    """
+    """Build NetworkX DiGraph."""
     if not NETWORKX_AVAILABLE:
         return None
 

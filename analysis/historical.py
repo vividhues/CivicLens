@@ -1,4 +1,4 @@
-"""Cross-consultation / historical concern matching."""
+"""Cross-consultation historical concern."""
 
 from __future__ import annotations
 

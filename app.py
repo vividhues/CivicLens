@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib
 import os
 
-# Transformers uses the PyTorch backend in this project. Prevent optional, legacy TensorFlow installations from being imported by Streamlit's module watcher
+# Transformers uses PyTorch
 os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
 os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
 
@@ -20,9 +20,9 @@ from utils.state import (
 )
 from utils.theme import inject_css
 
-# --------------------------------------------------------------------------- navigation
-# Pages grouped into sections shown as a top bar. Clicking a section opens its
-# first page; each page can expose its own subsections internally.
+# Navigation
+# Pages grouped sections
+# First page page
 _NAV_SECTIONS: list[tuple[str, tuple[str, ...], str]] = [
     ("Home", ("home",), "Ingest, profile and prepare your data."),
     (
@@ -45,14 +45,14 @@ _PAGE_ICONS = {key: icon for key, _, icon in PAGES}
 
 
 def _navigate_from_menu(menu_key: str) -> None:
-    """Update the app page after a section dropdown changes."""
+    """Update app page."""
     selected = st.session_state.get(menu_key)
     if selected in PAGE_TITLES:
         navigate(selected)
 
 
 def _top_bar_content() -> None:
-    """Compact navigation for the public dashboard."""
+    """Compact navigation public."""
     current = st.session_state.get("page", "home")
 
     analysis_pages = ("evidence", "overview", "topics", "constructiveness", "coordination", "arguments", "policy", "blindspots")
@@ -138,12 +138,12 @@ def _render_page(page: str) -> None:
     try:
         module = importlib.import_module(f"ui.pages.{page}")
         module.render()
-    except Exception as exc:  # keep one broken page from taking down the shell
+    except Exception as exc:  # Keep one broken
         st.error(f"The **{PAGE_TITLES.get(page, page)}** page could not be rendered.")
 
 
 def _footer() -> None:
-    """Quiet footer actions and the single global disclaimer."""
+    """Quiet footer actions."""
     st.markdown('<div class="cl-footer-rule"></div>', unsafe_allow_html=True)
     reset, exit_col = st.columns([1, 1], gap="small")
     with reset:
