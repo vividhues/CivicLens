@@ -1,4 +1,4 @@
-"""Project style Analysis."""
+"""Project style Analysis"""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Tests features added."""
+"""Tests features added"""
 
 from __future__ import annotations
 

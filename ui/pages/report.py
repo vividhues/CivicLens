@@ -1,4 +1,4 @@
-"""Evidence-grounded reporting hosted."""
+"""module notes"""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from llm import (
 from ui.components import (
     button_group,
     empty_state,
+    esc,
     metric_row,
     note,
     page_heading,
@@ -77,7 +78,7 @@ def _render_provider_panel() -> None:
         source = groq_key_source()
         if key:
             st.markdown(
-                f"Groq configured · key source: <strong>{source}</strong>",
+                f"Groq configured · key source: <strong>{esc(source)}</strong>",
                 unsafe_allow_html=True,
             )
         else:
@@ -105,7 +106,7 @@ def _render_provider_panel() -> None:
                 st.caption(".env and Streamlit secrets are also supported. Settings has the same controls.")
     else:
         st.markdown(
-            f"Ollama · local · URL source: <strong>{ollama_base_url_source()}</strong>",
+            f"Ollama · local · URL source: <strong>{esc(ollama_base_url_source())}</strong>",
             unsafe_allow_html=True,
         )
         with st.expander("Connect to Ollama", expanded=True):
@@ -305,9 +306,9 @@ def _render_structured(payload: dict) -> None:
                 continue
             st.markdown(
                 f"""<div class="cl-card" style="margin-bottom:10px">
-<div style="font-weight:500;margin-bottom:5px">{item.get('finding', '')}</div>
-<div style="color:{MUTED};font-size:0.82rem;line-height:1.6">{item.get('evidence', '')}</div>
-<div style="margin-top:8px;font-size:0.68rem;letter-spacing:0.05em;text-transform:uppercase;color:{FAINT}">Confidence: {item.get('confidence', 'n/a')} · Caveat: {item.get('caveat', 'n/a')}</div>
+<div style="font-weight:500;margin-bottom:5px">{esc(item.get('finding', ''))}</div>
+<div style="color:{MUTED};font-size:0.82rem;line-height:1.6">{esc(item.get('evidence', ''))}</div>
+<div style="margin-top:8px;font-size:0.68rem;letter-spacing:0.05em;text-transform:uppercase;color:{FAINT}">Confidence: {esc(item.get('confidence', 'n/a'))} · Caveat: {esc(item.get('caveat', 'n/a'))}</div>
 </div>""",
                 unsafe_allow_html=True,
             )

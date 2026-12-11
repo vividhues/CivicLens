@@ -1,4 +1,4 @@
-"""Deterministic offline report."""
+"""Deterministic offline report"""
 
 from __future__ import annotations
 

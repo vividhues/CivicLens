@@ -1,4 +1,4 @@
-"""Evidence-grounded reporting layer."""
+"""Evidence grounded reporting"""
 
 from .client import GroqClient, GroqError, ReportResult
 from .evidence import build_evidence_bundle, evidence_to_text
@@ -19,7 +19,7 @@ def make_client(
     base_url: str | None = None,
     model: str | None = None,
 ) -> GroqClient | OllamaClient:
-    """Build reporting client."""
+    """Build reporting client"""
     name = str(provider or "groq").strip().lower()
     if name == "ollama":
         return OllamaClient(base_url=base_url or None, model=model or None)

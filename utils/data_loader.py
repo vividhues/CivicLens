@@ -1,4 +1,4 @@
-"""Source-agnostic data ingestion."""
+"""module notes"""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ SUPPORTED_EXTENSIONS = {
 
 
 class DataLoadError(Exception):
-    """User-facing ingestion error."""
+    """Data Load Error"""
 
 
 def _decode_bytes(data: bytes) -> str:
@@ -59,7 +59,7 @@ def _detect_delimiter(text: str) -> str:
 
 
 def _clause_dtypes(columns) -> dict[str, type]:
-    """Read clause/section IDs."""
+    """clause dtypes"""
     return {str(column): str for column in columns if is_clause_column(str(column))}
 
 
@@ -81,11 +81,20 @@ def _stringify_clause_columns(frame: pd.DataFrame) -> pd.DataFrame:
 def _read_csv_bytes(data: bytes, filename: str = "") -> pd.DataFrame:
     text = _decode_bytes(data)
     delimiter = "\t" if filename.lower().endswith(".tsv") else _detect_delimiter(text)
+    header = None
     try:
         header = pd.read_csv(io.StringIO(text), sep=delimiter, nrows=0)
         clause_dtypes = _clause_dtypes(header.columns)
     except Exception:
         clause_dtypes = {}
+    if header is not None and len(header.columns) == 1:
+        lines = [line for line in text.splitlines() if line.strip()]
+        if lines:
+            name = str(header.columns[0]).strip() or "text"
+            frame = pd.DataFrame({name: [line.strip() for line in lines[1:]]})
+            frame.attrs["skipped_rows"] = 0
+            return frame
+
     attempts = [
         {"sep": delimiter},
         {"sep": delimiter, "engine": "python"},
@@ -93,26 +102,35 @@ def _read_csv_bytes(data: bytes, filename: str = "") -> pd.DataFrame:
     ]
     last_error: Exception | None = None
     for kwargs in attempts:
+        skipped = {"count": 0}
+
+        def _count_bad(_line: str) -> None:
+            skipped["count"] += 1
+            return None
+
         try:
             df = pd.read_csv(
                 io.StringIO(text),
-                on_bad_lines="skip",
+                on_bad_lines=_count_bad,
                 skip_blank_lines=True,
                 dtype=clause_dtypes or None,
                 **kwargs,
             )
             if df.shape[1] >= 1 and len(df) > 0:
+                df.attrs["skipped_rows"] = int(skipped["count"])
                 return df
-        except Exception as exc:  # pragma: no cover - depends on malformed input
+        except Exception as exc:  # pragma: no cover
             last_error = exc
     raise DataLoadError(f"Could not parse the CSV file. {last_error or ''}".strip())
 
 
-def _read_excel_bytes(data: bytes) -> pd.DataFrame:
+def _read_excel_bytes(data: bytes, legacy: bool = False) -> pd.DataFrame:
+    engine = "xlrd" if legacy else "openpyxl"
     try:
-        workbook = pd.ExcelFile(io.BytesIO(data), engine="openpyxl")
+        workbook = pd.ExcelFile(io.BytesIO(data), engine=engine)
     except ImportError as exc:
-        raise DataLoadError("Reading Excel files needs openpyxl. Run: pip install openpyxl") from exc
+        package = "xlrd" if legacy else "openpyxl"
+        raise DataLoadError(f"Reading this Excel file needs {package}. Run: pip install {package}") from exc
     except Exception as exc:
         raise DataLoadError(f"Could not open the Excel workbook: {exc}") from exc
 
@@ -230,7 +248,7 @@ def _read_pdf_bytes(data: bytes) -> pd.DataFrame:
 
 
 def clean_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """Normalise column names."""
+    """Normalise column names"""
     frame = df.copy()
     # Drop pandas index
     for col in list(frame.columns):
@@ -256,7 +274,6 @@ def clean_columns(df: pd.DataFrame) -> pd.DataFrame:
         new_columns.append(name)
     frame.columns = new_columns
 
-    # Convert list/dict cells
     for col in frame.select_dtypes(include=["object"]).columns:
         frame[col] = frame[col].map(
             lambda value: ", ".join(map(str, value))
@@ -267,14 +284,14 @@ def clean_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_dataframe(file_bytes: bytes, filename: str = "") -> pd.DataFrame:
-    """Load supported upload."""
+    """Load supported upload"""
     if not file_bytes:
         raise DataLoadError("No file data received.")
     suffix = Path(filename or "").suffix.lower()
     if suffix in {".csv", ".tsv"}:
         frame = _read_csv_bytes(file_bytes, filename)
     elif suffix in {".xlsx", ".xlsm", ".xls"}:
-        frame = _read_excel_bytes(file_bytes)
+        frame = _read_excel_bytes(file_bytes, legacy=suffix == ".xls")
     elif suffix in {".json", ".jsonl", ".ndjson"}:
         frame = _read_json_bytes(file_bytes)
     elif suffix == ".pdf":
@@ -293,13 +310,15 @@ def load_dataframe(file_bytes: bytes, filename: str = "") -> pd.DataFrame:
 
     if frame is None or len(frame) == 0:
         raise DataLoadError("The file contains no rows.")
+    skipped_rows = int(frame.attrs.get("skipped_rows", 0) or 0)
     frame = _stringify_clause_columns(clean_columns(frame))
     frame.attrs["source_file"] = filename
+    frame.attrs["skipped_rows"] = skipped_rows
     return frame
 
 
 def load_sample_frame(name: str = "civic_feedback") -> pd.DataFrame:
-    """Load bundled demo."""
+    """Load bundled demo"""
     filenames = {
         "civic_feedback": "civic_feedback.csv",
         "historical_feedback": "historical_feedback.csv",
@@ -329,6 +348,6 @@ def list_supported_extensions() -> list[str]:
 
 
 def read_uploaded_file(uploaded_file) -> pd.DataFrame:
-    """Read Streamlit UploadedFile."""
+    """Read Streamlit UploadedFile"""
     data = uploaded_file.getvalue() if hasattr(uploaded_file, "getvalue") else uploaded_file.read()
     return load_dataframe(data, getattr(uploaded_file, "name", ""))

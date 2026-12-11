@@ -1,4 +1,4 @@
-"""Text cleaning tokenisation."""
+"""Text cleaning tokenisation"""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
 _URL_RE = re.compile(r"https?://\S+|www\.\S+", re.I)
 _EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
-_HTML_RE = re.compile(r"<[^>]+>")
+_HTML_RE = re.compile(r"</?[a-zA-Z][^>]*>")
 _MENTION_RE = re.compile(r"@\w+")
 _HASHTAG_RE = re.compile(r"#(\w+)")
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
-_TOKEN_RE = re.compile(r"[a-z][a-z0-9'\-]*|\d+(?:[.,]\d+)?%?", re.I)
+_TOKEN_RE = re.compile(r"[^\W\d_][\w'\-]*|\d+(?:[.,]\d+)?%?", re.UNICODE)
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])")
 
 _CONTRACTIONS = {
@@ -97,7 +97,7 @@ STOPWORDS = frozenset(set(ENGLISH_STOP_WORDS) | _EXTRA_STOPWORDS)
 
 
 def clean_text(value: object) -> str:
-    """Clean single feedback."""
+    """Clean single feedback"""
     if value is None:
         return ""
     try:
@@ -120,19 +120,19 @@ def clean_text(value: object) -> str:
 
 
 def normalize_text(text: object, expand_contractions: bool = True) -> str:
-    """Lowercase normalise punctuation."""
+    """Lowercase normalise punctuation"""
     cleaned = clean_text(text).lower()
     if expand_contractions:
         for source, target in _CONTRACTIONS.items():
             cleaned = cleaned.replace(source, target)
-    cleaned = re.sub(r"[^a-z0-9%.,'\- ]+", " ", cleaned)
+    cleaned = re.sub(r"[^\w%.,'\- ]+", " ", cleaned, flags=re.UNICODE)
     cleaned = re.sub(r"(?<!\d)[.,](?!\d)", " ", cleaned)
     cleaned = re.sub(r"[\-'']+", " ", cleaned)
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def tokenize(text: object, remove_stopwords: bool = False, min_length: int = 2) -> list[str]:
-    """Tokenise BM25 novelty."""
+    """Tokenise BM25 novelty"""
     normalized = normalize_text(text)
     tokens = [t for t in _TOKEN_RE.findall(normalized) if len(t) >= min_length or t.isdigit()]
     if remove_stopwords:
@@ -148,7 +148,7 @@ def is_meaningful_text(text: object, min_tokens: int = 2) -> bool:
 
 
 def split_sentences(text: object) -> list[str]:
-    """Pragmatic sentence splitter."""
+    """Pragmatic sentence splitter"""
     cleaned = clean_text(text)
     if not cleaned:
         return []
@@ -165,14 +165,13 @@ def split_sentences(text: object) -> list[str]:
 
 
 def split_paragraphs(text: object, min_chars: int = 40) -> list[str]:
-    """Split extracted PDF/TXT/Markdown."""
+    """Split extracted PDF"""
     cleaned = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
     raw_parts = re.split(r"\n\s*\n", cleaned)
     parts = [re.sub(r"\s+", " ", p).strip() for p in raw_parts]
     parts = [p for p in parts if len(p) >= min_chars]
     if len(parts) >= 2:
         return parts
-    # Fallback one non-empty
     lines = [re.sub(r"\s+", " ", line).strip(" -\t") for line in cleaned.splitlines()]
     lines = [line for line in lines if len(line) >= min_chars]
     return lines or ([re.sub(r"\s+", " ", cleaned).strip()] if cleaned.strip() else [])
@@ -189,10 +188,8 @@ def truncate(text: object, max_chars: int = 240) -> str:
     return cleaned[: max_chars - 1].rstrip() + "…"
 
 
-# Duplicates
-# Timestamps
 def normalize_timestamp(value: object) -> str | None:
-    """Parse timestamp ISO-8601."""
+    """Parse timestamp ISO"""
     if value is None:
         return None
     text = str(value).strip()
@@ -208,7 +205,6 @@ def normalize_timestamp(value: object) -> str | None:
 
 
 # Parse_timestamp alias kept
-# Expect verb-based name
 parse_timestamp = normalize_timestamp
 
 
@@ -216,7 +212,7 @@ def normalize_timestamps(
     values: object,
     column: str | None = None,
 ) -> object:
-    """Normalize dates ISO-8601."""
+    """Normalize dates ISO"""
     # List mode
     if column is None and not isinstance(values, pd.DataFrame):
         return [normalize_timestamp(value) for value in values]

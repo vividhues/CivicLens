@@ -1,4 +1,4 @@
-"""TF-IDF vs Best."""
+"""TF IDF vs"""
 
 from __future__ import annotations
 
@@ -94,7 +94,7 @@ def sentiment_benchmark(
     run_cv: bool = True,
     label_source: str = "provided labels",
 ) -> dict:
-    """Compare TF-IDF BM25."""
+    """Compare TF IDF"""
     frame = pd.DataFrame({"text": [str(text or "") for text in texts], "label": [str(label) for label in labels]})
     frame = frame[frame["label"].isin(SENTIMENT_LABELS)]
     frame = frame[frame["text"].str.strip().str.len() > 0]
@@ -209,7 +209,7 @@ def sentiment_benchmark(
 
 
 def weak_sentiment_labels(texts: Sequence[str]) -> list[str]:
-    """Generate clearly-labelled weak."""
+    """Generate clearly labelled"""
     labels: list[str] = []
     for text in texts:
         tokens = set(tokenize(clean_text(text), remove_stopwords=False))
@@ -233,7 +233,7 @@ def compare_sentiment_models(
     *,
     transformer_model: str | None = None,
 ) -> dict:
-    """Run four handoff."""
+    """Run four handoff"""
     from analysis.sentiment import build_sentiment_analyzer, out_of_sample_predictions
 
     clean_texts = [str(text or "") for text in texts]
@@ -318,7 +318,7 @@ def retrieval_benchmark(
     dropout: float = 0.35,
     min_tokens: int = 8,
 ) -> dict:
-    """Partial-query retrieval comparison."""
+    """Partial query retrieval"""
     documents = [str(text or "") for text in texts]
     eligible = [
         idx

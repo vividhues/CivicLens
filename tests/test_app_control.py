@@ -1,4 +1,4 @@
-"""Tests pid-file recording."""
+"""Tests pid file"""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def test_clear_pid_file_removes_only_own_record(tmp_path, monkeypatch):
 
 
 def test_app_startup_records_the_server_pid(tmp_path, monkeypatch, project_root):
-    """Wired app shell."""
+    """Wired app shell"""
     from streamlit.testing.v1 import AppTest
 
     pid_file = _point_pid_file_at(tmp_path, monkeypatch)

@@ -1,4 +1,4 @@
-"""Sentiment analysis backends."""
+"""Sentiment analysis backends"""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from typing import Sequence
 
 # Application uses PyTorch
 # Optional TensorFlow discovery
-# Imported loading text-classification
 os.environ.setdefault("USE_TF", "0")
 os.environ.setdefault("USE_TORCH", "1")
 
@@ -42,12 +41,12 @@ class BaseSentimentAnalyzer:
     name = "base"
     display_name = "Base"
 
-    def predict(self, texts: Sequence[str]) -> SentimentResult:  # pragma: no cover - interface
+    def predict(self, texts: Sequence[str]) -> SentimentResult:  # pragma: no cover
         raise NotImplementedError
 
 
 class SklearnSentimentAnalyzer(BaseSentimentAnalyzer):
-    """TF-IDF BM25 features."""
+    """TF IDF BM25"""
 
     def __init__(self, method: str = "tfidf", max_features: int | None = 12_000, C: float = 2.0) -> None:
         if method not in {"tfidf", "bm25"}:
@@ -126,7 +125,7 @@ class SklearnSentimentAnalyzer(BaseSentimentAnalyzer):
         )
 
     def top_features(self, n: int = 8) -> dict[str, list[str]]:
-        """Strongest vocabulary terms."""
+        """Strongest vocabulary terms"""
         if self.pipeline is None:
             return {}
         vectorizer = self.pipeline.named_steps["vectorizer"]
@@ -141,7 +140,7 @@ class SklearnSentimentAnalyzer(BaseSentimentAnalyzer):
 
 
 class HFTransformerSentimentAnalyzer(BaseSentimentAnalyzer):
-    """Base class HuggingFace."""
+    """Base class HuggingFace"""
 
     name = "hf_transformer"
     display_name = "HuggingFace Transformer"
@@ -167,8 +166,6 @@ class HFTransformerSentimentAnalyzer(BaseSentimentAnalyzer):
 
             # NVIDIA CUDA AMD
             # Intel GPUs exposed
-            # Builds
-            # Model correctly non-CUDA
             if torch.cuda.is_available():
                 device = 0
             elif hasattr(torch, "xpu") and torch.xpu.is_available():
@@ -235,7 +232,7 @@ class HFTransformerSentimentAnalyzer(BaseSentimentAnalyzer):
 
 
 class RoberTaSentimentAnalyzer(HFTransformerSentimentAnalyzer):
-    """RoBERTa sentiment classifier."""
+    """RoBERTa sentiment classifier"""
 
     name = "roberta"
     display_name = "RoBERTa (Twitter sentiment)"
@@ -251,7 +248,7 @@ class RoberTaSentimentAnalyzer(HFTransformerSentimentAnalyzer):
 
 
 class DistilbertSentimentAnalyzer(HFTransformerSentimentAnalyzer):
-    """DistilBERT sentiment classifier."""
+    """DistilBERT sentiment classifier"""
 
     name = "distilbert"
     display_name = "DistilBERT (SST-2 sentiment)"
@@ -265,7 +262,7 @@ class DistilbertSentimentAnalyzer(HFTransformerSentimentAnalyzer):
 
 
 class DistilRoBERTaSentimentAnalyzer(DistilbertSentimentAnalyzer):
-    """Compatibility name DistilRoBERTa."""
+    """Compatibility name DistilRoBERTa"""
 
     name = "distilroberta"
     display_name = "DistilRoBERTa / DistilBERT sentiment"
@@ -277,7 +274,7 @@ def build_sentiment_analyzer(
     labels: Sequence[str] | None = None,
     transformer_model: str | None = None,
 ) -> tuple[BaseSentimentAnalyzer, list[str]]:
-    """Build sentiment backend."""
+    """Build sentiment backend"""
     backend = (backend or "tfidf").lower()
     warnings: list[str] = []
     if backend == "auto":
@@ -313,7 +310,7 @@ def out_of_sample_predictions(
     max_splits: int = 5,
     random_state: int = 42,
 ) -> tuple[list[str], int] | None:
-    """Cross-validated predictions number."""
+    """Cross validated predictions"""
     frame = pd.DataFrame({"text": [str(text or "") for text in texts], "label": [str(label) for label in labels]})
     frame = frame[frame["label"].isin(SENTIMENT_LABELS)]
     frame = frame[frame["text"].str.strip().str.len() > 0]
@@ -331,13 +328,15 @@ def out_of_sample_predictions(
 
 def summarize_sentiment(labels: Sequence[str], polarity: Sequence[float] | None = None) -> dict:
     labels = [str(label) for label in labels]
-    total = len(labels)
-    counts = {label: labels.count(label) for label in SENTIMENT_LABELS}
+    valid = [label for label in labels if label in SENTIMENT_LABELS]
+    total = len(valid)
+    counts = {label: valid.count(label) for label in SENTIMENT_LABELS}
     percentages = {label: (count / total * 100 if total else 0.0) for label, count in counts.items()}
     mean_polarity = float(np.mean(polarity)) if polarity is not None and len(polarity) else 0.0
-    dominant = max(counts, key=counts.get) if total else "neutral"
+    dominant = max(counts, key=counts.get) if total else ("unavailable" if labels else "neutral")
     return {
         "total": total,
+        "available": total > 0,
         "counts": counts,
         "percentages": percentages,
         "mean_polarity": mean_polarity,
@@ -351,6 +350,13 @@ def add_sentiment_columns(
     result: SentimentResult,
 ) -> pd.DataFrame:
     frame = df.copy()
+    if result.backend == "skipped":
+        frame["sentiment_label"] = pd.NA
+        frame["sentiment_score"] = np.nan
+        frame["sentiment_confidence"] = np.nan
+        for label in SENTIMENT_LABELS:
+            frame[f"sentiment_prob_{label}"] = np.nan
+        return frame
     frame["sentiment_label"] = result.labels
     frame["sentiment_score"] = np.round(result.polarity, 4)
     frame["sentiment_confidence"] = np.round(result.confidence, 4)

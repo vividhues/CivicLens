@@ -1,4 +1,4 @@
-"""Analysis configuration Groq."""
+"""Analysis configuration Groq"""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import json
 import streamlit as st
 
 from llm import GroqError, OllamaError, PROVIDERS, make_client
-from ui.components import button_group, metric_row, note, page_heading, section
+from ui.components import button_group, esc, metric_row, note, page_heading, section
 from utils.state import (
     DEFAULT_SETTINGS,
     groq_api_key,
@@ -91,7 +91,7 @@ def _restore_defaults() -> None:
 
 
 def _consume_widget_reset() -> None:
-    """Clear settings widgets."""
+    """Clear settings widgets"""
     if not st.session_state.pop("_reset_settings_widgets", False):
         return
     for key in list(st.session_state.keys()):
@@ -104,7 +104,7 @@ def _render_analysis_form(settings: dict) -> None:
     with st.form("analysis_settings_form"):
         left, right = st.columns(2)
         with left:
-            max_rows = int(settings.get("max_rows", 150))
+            max_rows = int(settings.get("max_rows", 5_000))
             max_args_limit = max(100, max_rows)
             max_args = st.number_input(
                 "Argument extraction cap",
@@ -299,7 +299,7 @@ def _render_model_form(settings: dict) -> None:
 
 
 def _profile_context() -> tuple[bool, bool, bool]:
-    """Has dataset has."""
+    """Has dataset has"""
     profile = st.session_state.get("profile")
     has_dataset = profile is not None
     has_labels = bool(getattr(profile, "sentiment_label_col", None))
@@ -356,7 +356,7 @@ def _render_groq_provider() -> None:
     section("Groq · hosted API", "Optional. Reports are grounded in the evidence bundle and the key stays in this session.")
     if key:
         st.markdown(
-            f"Groq key configured · source: <strong>{source}</strong>",
+            f"Groq key configured · source: <strong>{esc(source)}</strong>",
             unsafe_allow_html=True,
         )
     else:
@@ -441,7 +441,7 @@ def _render_groq_provider() -> None:
 def _render_ollama_provider() -> None:
     section("Ollama · local models", "Optional and offline. Uses the Ollama server already running on this machine; no key or new package is needed.")
     st.markdown(
-        f"Local Ollama server · URL source: <strong>{ollama_base_url_source()}</strong>",
+        f"Local Ollama server · URL source: <strong>{esc(ollama_base_url_source())}</strong>",
         unsafe_allow_html=True,
     )
     entered_url = st.text_input(

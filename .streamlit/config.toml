@@ -13,7 +13,8 @@ showErrorDetails = true
 
 [server]
 headless = false
-runOnSave = true
+address = "127.0.0.1"
+runOnSave = false
 maxUploadSize = 200
 
 [browser]

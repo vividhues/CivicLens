@@ -1,4 +1,4 @@
-"""Policy clause extraction."""
+"""Policy clause extraction"""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from ui.components import (
     comment_block,
     download_frame,
     empty_state,
+    esc,
     metric_row,
     note,
     page_heading,
@@ -45,7 +46,7 @@ def _render_clause(df: pd.DataFrame, clause: dict) -> None:
     st.markdown(
         f"""<div class="cl-card" style="margin-bottom:14px">
 <div class="cl-metric-label">Clause text</div>
-<div style="margin-top:8px;line-height:1.7;color:{PRIMARY};font-size:0.88rem">{clause.get('text', '')}</div>
+<div style="margin-top:8px;line-height:1.7;color:{PRIMARY};font-size:0.88rem">{esc(clause.get('text', ''))}</div>
 </div>""",
         unsafe_allow_html=True,
     )
@@ -141,7 +142,7 @@ def render() -> None:
         agreement = summary.get("reference_agreement") or {}
         if agreement:
             note(
-                f"The {agreement.get('method', 'selected')} matcher agrees with these supplied clause IDs on "
+                f"The {esc(agreement.get('method', 'selected'))} matcher agrees with these supplied clause IDs on "
                 f"<strong>{agreement.get('pct', 0)}%</strong> of {agreement.get('n', 0):,} labelled comments. "
                 "This is how it would perform on this dataset without the clause column.",
                 "info",

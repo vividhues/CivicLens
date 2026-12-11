@@ -1,4 +1,4 @@
-"""Constructive vs low-information."""
+"""module notes"""
 
 from __future__ import annotations
 
@@ -172,7 +172,7 @@ def _render_calibration(result) -> None:
 
 
 def _render_annotation(df: pd.DataFrame) -> None:
-    """Human annotation local."""
+    """Human annotation local"""
     section(
         "Human annotation and supervised training",
         "Annotate a sample, train a TF-IDF classifier, then inspect predictions without changing the original pipeline results.",

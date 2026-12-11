@@ -1,4 +1,4 @@
-"""Similarity concentrations potential."""
+"""Similarity concentrations potential"""
 
 from __future__ import annotations
 

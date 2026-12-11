@@ -1,4 +1,4 @@
-"""Landing page public."""
+"""Landing page public"""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from ui.components import (
     argument_sankey,
     constructiveness_histogram,
     emotion_bar,
+    esc,
     metric_row,
     plot,
     section,
@@ -27,8 +28,6 @@ _STEPS = [
 
 
 def _steps_html() -> str:
-    from ui.components import esc
-
     steps = "".join(
         f'<div class="cl-step"><div class="cl-step-num">{index:02d}</div>'
         f'<div><div class="cl-step-title">{esc(title)}</div>'
@@ -39,7 +38,7 @@ def _steps_html() -> str:
 
 
 def _panel(title: str):
-    """Bordered analytics panel."""
+    """Bordered analytics panel"""
     return st.container(key=f"panel_{title.lower().replace(' ', '_').replace('&', 'and')}")
 
 
@@ -56,7 +55,7 @@ def _insight_text(results: dict, summary: dict) -> str:
     parts.append(f"Negative sentiment accounts for {negative:.1f}% of them.")
     if topics.get("largest_topic"):
         parts.append(
-            f"The largest theme is “{topics['largest_topic']}”, covering "
+            f"The largest theme is “{esc(topics['largest_topic'])}”, covering "
             f"{topics.get('largest_share', 0):.1f}% of comments."
         )
     if constructive.get("constructive_pct") is not None:

@@ -1,4 +1,4 @@
-"""Process session controls."""
+"""Process session controls"""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def _read_pid() -> int | None:
 
 
 def ensure_pid_file() -> None:
-    """Record server process."""
+    """Record server process"""
     if os.environ.get("CIVICLENS_DISABLE_PID_FILE") == "1":
         return
     if _read_pid() == os.getpid():
@@ -41,7 +41,7 @@ def ensure_pid_file() -> None:
 
 
 def _clear_pid_file() -> None:
-    """Remove pid file."""
+    """Remove pid file"""
     if _read_pid() != os.getpid():
         return
     try:
@@ -51,7 +51,7 @@ def _clear_pid_file() -> None:
 
 
 def reset_session(keep_dataset: bool = False) -> None:
-    """Clear analysis results."""
+    """Clear analysis results"""
     clear_analysis()
     for key in (
         "analysis_job",
@@ -94,7 +94,6 @@ def _terminate(delay: float = 0.8) -> None:
     pid = os.getpid()
     _clear_pid_file()
     try:
-        # Windows os.kill SIGTERM
         # POSIX lets Streamlit
         os.kill(pid, signal.SIGTERM)
         # Give Streamlit moment
@@ -105,7 +104,7 @@ def _terminate(delay: float = 0.8) -> None:
 
 
 def request_shutdown(delay: float = 0.8) -> None:
-    """Kill Streamlit server."""
+    """Kill Streamlit server"""
     _write_pid()
     threading.Thread(target=_terminate, args=(delay,), name="civiclens-shutdown", daemon=True).start()
 

@@ -1,4 +1,4 @@
-"""Topic discovery temporal."""
+"""Topic discovery temporal"""
 
 from __future__ import annotations
 

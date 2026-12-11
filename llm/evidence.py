@@ -1,4 +1,4 @@
-"""Compact evidence-only packing."""
+"""Compact evidence only"""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _round(value: Any, digits: int = 3) -> float | None:
 
 
 def _reference_metrics(results: dict) -> dict:
-    """Measure how chosen."""
+    """Measure how chosen"""
     frame: pd.DataFrame | None = results.get("df")
     if frame is None or "reference_sentiment_label" not in frame.columns:
         return {}
@@ -103,7 +103,7 @@ def build_evidence_bundle(
     max_blindspots: int = 6,
     max_comments: int = MAX_REPRESENTATIVE_COMMENTS,
 ) -> dict:
-    """Select trim structured."""
+    """Select trim structured"""
     if not results or "summary" not in results:
         raise ValueError("Run the analysis before building an evidence bundle.")
 
@@ -333,22 +333,56 @@ def build_evidence_bundle(
     return bundle
 
 
+_PROTECTED_KEYS = {"warnings", "evidence_rules"}
+
+
+def _compact(bundle: dict) -> str:
+    return json.dumps(bundle, ensure_ascii=False, separators=(",", ":"), default=str)
+
+
+def _largest_list(node: Any) -> list | None:
+    """Find the largest"""
+    best: list | None = None
+
+    def walk(value: Any) -> None:
+        nonlocal best
+        if isinstance(value, list) and (best is None or len(value) > len(best)):
+            best = value
+        if isinstance(value, dict):
+            for child_key, child in value.items():
+                if child_key not in _PROTECTED_KEYS:
+                    walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+
+    walk(node)
+    return best
+
+
+def _trim_lists(node: Any) -> bool:
+    target = _largest_list(node)
+    if not target:
+        return False
+    target.pop()
+    return True
+
+
 def evidence_to_text(bundle: dict, max_chars: int = 26_000) -> str:
-    """Serialise bundle compact."""
-    text = json.dumps(bundle, ensure_ascii=False, indent=1, default=str)
+    """Serialise the bundle"""
+    import copy
+
+    working = copy.deepcopy(bundle)
+    text = _compact(working)
+    while len(text) > max_chars and _trim_lists(working):
+        text = _compact(working)
     if len(text) <= max_chars:
         return text
-    # Shrink representative comments
-    for section in ("topics", "coordination", "clause_mapping", "blindspots"):
-        node = bundle.get(section)
-        if isinstance(node, dict):
-            items = node.get("clusters") or node.get("clauses") or node.get("topics") or []
-        elif isinstance(node, list):
-            items = node
-        else:
-            items = []
-        for item in items if isinstance(items, list) else []:
-            if isinstance(item, dict) and "representative_comments" in item:
-                item["representative_comments"] = item["representative_comments"][:2]
-    text = json.dumps(bundle, ensure_ascii=False, indent=1, default=str)
-    return text[:max_chars]
+    essentials = {
+        key: working.get(key)
+        for key in ("dataset", "sentiment", "warnings", "evidence_rules", "reference_validation")
+        if key in working
+    }
+    essentials.setdefault("warnings", [])
+    essentials.setdefault("evidence_rules", [])
+    return _compact(essentials)

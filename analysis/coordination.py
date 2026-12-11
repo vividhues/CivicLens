@@ -1,4 +1,4 @@
-"""Potential coordination-risk clustering."""
+"""Potential coordination risk"""
 
 from __future__ import annotations
 
@@ -37,7 +37,6 @@ def _build_matrix(texts: Sequence[str], method: str):
     documents = [str(text or "") for text in texts]
     matrix = None
     vectorizer = None
-    # Small near-identical groups
     # Retry without upper
     for max_df in (0.96, 1.0):
         if method == "bm25":
@@ -158,7 +157,6 @@ def analyze_coordination(
 ) -> CoordinationResult:
     n_docs = len(texts)
     if method == "semantic":
-        # Embeddings clause-matching signal
         method = "tfidf"
     if n_docs == 0:
         return CoordinationResult(
@@ -270,7 +268,6 @@ def analyze_coordination(
         next_id += 1
 
     clusters.sort(key=lambda item: item["risk_score"], reverse=True)
-    # Re-map IDs displayed
     # Avoid overwriting old
     id_map = {int(cluster["cluster_id"]): new_id for new_id, cluster in enumerate(clusters, start=1)}
     for cluster in clusters:
@@ -328,7 +325,7 @@ def cluster_similarity_frame(
     indices: Sequence[int],
     method: str = "tfidf",
 ) -> pd.DataFrame:
-    """Small similarity heatmap."""
+    """Small similarity heatmap"""
     selected = [str(texts[int(idx)]) for idx in indices]
     matrix, _ = _build_matrix(selected, method)
     if matrix is None or matrix.shape[1] == 0:

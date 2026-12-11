@@ -1,12 +1,13 @@
-"""PDF report generation."""
+"""PDF report generation"""
 
 from __future__ import annotations
 
 import io
 from typing import Any
+from xml.sax.saxutils import escape as _xml_escape
 
 REPORTLAB_AVAILABLE = False
-try:  # pragma: no cover - reportlab is an optional dependency
+try:  # pragma: no cover
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
@@ -22,12 +23,12 @@ try:  # pragma: no cover - reportlab is an optional dependency
     from reportlab.lib import colors
 
     REPORTLAB_AVAILABLE = True
-except Exception:  # pragma: no cover - optional dependency
+except Exception:  # pragma: no cover
     REPORTLAB_AVAILABLE = False
 
 
 class PdfExportError(RuntimeError):
-    """Raised PDF report."""
+    """Raised PDF report"""
 
 
 def _styles() -> dict[str, Any]:
@@ -65,12 +66,17 @@ def _num(value: Any, digits: int = 3) -> str:
         return str(value)
 
 
+def _e(value: Any) -> str:
+    """e helper"""
+    return _xml_escape(str(value if value is not None else ""))
+
+
 def build_pdf_report(
     bundle: dict,
     report_text: str | None = None,
     meta: dict | None = None,
 ) -> bytes:
-    """Render evidence-grounded analytical."""
+    """build pdf report"""
     if not REPORTLAB_AVAILABLE:
         raise PdfExportError(
             "PDF export needs reportlab. Install it with: pip install reportlab"
@@ -92,12 +98,12 @@ def build_pdf_report(
     story: list[Any] = []
 
     title_text = f"CivicLens Analytical Report — {dataset.get('name') or 'Uploaded feedback'}"
-    story.append(Paragraph(title_text, styles["title"]))
+    story.append(Paragraph(_e(title_text), styles["title"]))
     story.append(Spacer(1, 4))
     generated = meta.get("generated_at") if meta else None
     story.append(
         Paragraph(
-            f"<i>Generated {generated or 'on demand'}. "
+            f"<i>Generated {_e(generated or 'on demand')}. "
             "Figures come from the local analysis pipeline; any prose is a model-generated summary of that evidence.</i>",
             styles["small"],
         ),
@@ -114,7 +120,7 @@ def build_pdf_report(
         ["Historical comparison", str(dataset.get("historical_document") or "—")],
         ["Analysed at", str(dataset.get("analysed_at") or "n/a")],
     ]
-    glance = Table([[Paragraph(f"<b>{k}</b>", styles["body"]), Paragraph(v, styles["body"])] for k, v in glance_rows],
+    glance = Table([[Paragraph(f"<b>{k}</b>", styles["body"]), Paragraph(_e(v), styles["body"])] for k, v in glance_rows],
                    colWidths=[42 * mm, 120 * mm])
     glance.setStyle(TableStyle([
         ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cccccc")),
@@ -128,7 +134,7 @@ def build_pdf_report(
 
     def _bullets(items: list[str], style_name: str = "bullet") -> list[Any]:
         return [ListFlowable(
-            [ListItem(Paragraph(item, styles[style_name]), value="bullet") for item in items],
+            [ListItem(Paragraph(_e(item), styles[style_name]), value="bullet") for item in items],
             bulletType="bullet",
             start="•",
             leftIndent=10,
@@ -142,12 +148,12 @@ def build_pdf_report(
         sentiment_lines.append(f"<b>{label.title()}:</b> {int(counts.get(label, 0))} ({_pct(sentiment.get('percentages', {}).get(label))})")
     story.append(Paragraph(" · ".join(sentiment_lines), styles["body"]))
     story.append(Paragraph(
-        f"<b>Dominant sentiment:</b> {str(sentiment.get('dominant', 'n/a')).title()} · "
+        f"<b>Dominant sentiment:</b> {_e(str(sentiment.get('dominant', 'n/a')).title())} · "
         f"<b>Mean polarity:</b> {_num(sentiment.get('mean_polarity'), 3)}", styles["body"]))
     emotion_counts = emotion.get("counts") or {}
     if emotion_counts:
         ordered = sorted(emotion_counts.items(), key=lambda item: item[1], reverse=True)[:5]
-        story.append(Paragraph("<b>Emotions (top):</b> " + ", ".join(f"{k} {v}" for k, v in ordered), styles["body"]))
+        story.append(Paragraph("<b>Emotions (top):</b> " + ", ".join(f"{_e(k)} {v}" for k, v in ordered), styles["body"]))
     story.append(Spacer(1, 6))
 
     if topics:
@@ -161,7 +167,7 @@ def build_pdf_report(
                 ", ".join(list(topic.get("keywords", []))[:5]) or "—",
             ])
         topic_table = Table(
-            [[Paragraph(str(c), styles["body"]) for c in row] for row in topic_rows],
+            [[Paragraph(_e(c), styles["body"]) for c in row] for row in topic_rows],
             colWidths=[55 * mm, 22 * mm, 20 * mm, 65 * mm],
         )
         topic_table.setStyle(TableStyle([
@@ -181,7 +187,7 @@ def build_pdf_report(
         f"({int(constructiveness.get('constructive_negative_comments', 0))} negative comments still constructive). "
         f"<b>Low-information share:</b> {_pct(constructiveness.get('low_information_pct'))}. "
         f"<b>Mean score:</b> {_num(constructiveness.get('mean_score'), 3)}. "
-        f"<b>Backend:</b> {constructiveness.get('backend', 'n/a')}.", styles["body"]))
+        f"<b>Backend:</b> {_e(constructiveness.get('backend', 'n/a'))}.", styles["body"]))
     story.append(Spacer(1, 8))
 
     # Clause mapping
@@ -199,7 +205,7 @@ def build_pdf_report(
                 _num(clause.get("mean_similarity"), 3),
             ])
         clause_table = Table(
-            [[Paragraph(str(c), styles["body"]) for c in row] for row in clause_rows],
+            [[Paragraph(_e(c), styles["body"]) for c in row] for row in clause_rows],
             colWidths=[22 * mm, 45 * mm, 20 * mm, 24 * mm, 28 * mm, 22 * mm],
             repeatRows=1,
         )
@@ -213,8 +219,8 @@ def build_pdf_report(
         story.append(clause_table)
         story.append(Spacer(1, 6))
         story.append(Paragraph(
-            f"Clause mapping matched {clauses.get('summary', {}).get('n_mapped', 'n/a')} of "
-            f"{dataset.get('rows_analysed', 'n/a')} analysed comments. Matches are semantic suggestions, not legal interpretations.",
+            f"Clause mapping matched {_e(clauses.get('summary', {}).get('n_mapped', 'n/a'))} of "
+            f"{_e(dataset.get('rows_analysed', 'n/a'))} analysed comments. Matches are semantic suggestions, not legal interpretations.",
             styles["small"]))
         story.append(Spacer(1, 8))
 
@@ -242,45 +248,42 @@ def build_pdf_report(
         story.append(Spacer(1, 3))
         for item in blindspot_items[:5]:
             story.append(Paragraph(
-                f"<b>{item.get('label', 'Untitled theme')}</b> — "
+                f"<b>{_e(item.get('label', 'Untitled theme'))}</b> — "
                 f"{item.get('comments', 0)} comments ({_pct(item.get('share_pct'))}); "
                 f"score {_num(item.get('score'), 3)} · rarity {_num(item.get('rarity'), 2)} · "
                 f"novelty {_num(item.get('novelty'), 2)} · specificity {_num(item.get('specificity'), 2)} · "
                 f"impact {_num(item.get('impact'), 2)}.", styles["body"]))
             if item.get("review_question"):
-                story.append(Paragraph(f"Review question: {item['review_question']}", styles["small"]))
+                story.append(Paragraph(f"Review question: {_e(item['review_question'])}", styles["small"]))
         story.append(Paragraph("Rare does not automatically mean important. This is not representation analysis.", styles["small"]))
         story.append(Spacer(1, 8))
 
-    # Temporal
     if temporal:
         story.append(Paragraph("Over time", styles["h2"]))
         story.append(Paragraph(
-            f"<b>Range:</b> {temporal.get('date_start', 'n/a')} to {temporal.get('date_end', 'n/a')} "
-            f"({temporal.get('span_days', 'n/a')} days, {temporal.get('frequency', 'n/a')} buckets). "
-            f"<b>Peak negative:</b> {temporal.get('peak_negative_period', 'n/a')} "
+            f"<b>Range:</b> {_e(temporal.get('date_start', 'n/a'))} to {_e(temporal.get('date_end', 'n/a'))} "
+            f"({_e(temporal.get('span_days', 'n/a'))} days, {_e(temporal.get('frequency', 'n/a'))} buckets). "
+            f"<b>Peak negative:</b> {_e(temporal.get('peak_negative_period', 'n/a'))} "
             f"({_pct(temporal.get('peak_negative_share'))}). "
-            f"<b>Trend:</b> {temporal.get('trend', 'n/a')}. "
+            f"<b>Trend:</b> {_e(temporal.get('trend', 'n/a'))}. "
             f"<b>Change points:</b> {int(temporal.get('n_change_points', 0))}.", styles["body"]))
         story.append(Paragraph("A temporal association is not a causal explanation.", styles["small"]))
         story.append(Spacer(1, 8))
 
-    # Arguments
     if arguments.get("claims"):
         story.append(Paragraph("Stated claims and reasons", styles["h2"]))
         for claim in arguments.get("claims", [])[:6]:
             reasons = "; ".join(claim.get("example_reasons", [])[:2]) or "no explicit reason extracted"
             story.append(Paragraph(
-                f"<b>{claim.get('claim', '')}</b> — {claim.get('comments', 0)} similar comments; "
-                f"stance {claim.get('dominant_stance', 'n/a')}; reasons: {reasons}", styles["body"]))
+                f"<b>{_e(claim.get('claim', ''))}</b> — {claim.get('comments', 0)} similar comments; "
+                f"stance {_e(claim.get('dominant_stance', 'n/a'))}; reasons: {_e(reasons)}", styles["body"]))
         story.append(Spacer(1, 8))
 
     # Model-generated report
     if report_text:
         story.append(Paragraph("AI-generated summary", styles["h2"]))
-        # Convert basic markdown
         for block in [b.strip() for b in str(report_text).split("\n\n") if b.strip()]:
-            story.append(Paragraph(block, styles["body"]))
+            story.append(Paragraph(_e(block), styles["body"]))
         story.append(Spacer(1, 8))
 
     if meta:
@@ -294,7 +297,7 @@ def build_pdf_report(
         if meta.get("usage"):
             meta_rows.append(["Tokens", str(meta.get("usage"))])
         meta_table = Table(
-            [[Paragraph(f"<b>{k}</b>", styles["body"]), Paragraph(v, styles["body"])] for k, v in meta_rows],
+            [[Paragraph(f"<b>{_e(k)}</b>", styles["body"]), Paragraph(_e(v), styles["body"])] for k, v in meta_rows],
             colWidths=[42 * mm, 120 * mm],
         )
         meta_table.setStyle(TableStyle([

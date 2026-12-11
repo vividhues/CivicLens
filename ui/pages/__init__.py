@@ -1,1 +1,1 @@
-"""Page renderers."""
+"""Page renderers"""

@@ -1,4 +1,4 @@
-"""Automatic dataset profiling."""
+"""Automatic dataset profiling"""
 
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def _has_hint(name: str, hints: Iterable[str]) -> bool:
 
 
 def is_clause_column(name: str) -> bool:
-    """True column name."""
+    """True column name"""
     return _has_hint(name, CLAUSE_HINTS)
 
 
@@ -277,35 +277,78 @@ class DatasetProfile:
         }
 
 
+def _detect_sentiment_scale(numbers: list[float]) -> str | None:
+    """detect sentiment scale"""
+    if not numbers:
+        return None
+    low, high = min(numbers), max(numbers)
+    if low >= 0.0 and high <= 1.0:
+        return "binary" if set(round(value, 6) for value in numbers) <= {0.0, 1.0} else "probability"
+    if low >= 1.0 and high <= 5.0:
+        return "1-5"
+    if low >= 1.0 and high <= 10.0:
+        return "1-10"
+    if low >= -1.0 and high <= 1.0:
+        return "polarity"
+    if low >= 0.0 and high <= 100.0:
+        return "percentage"
+    return None
+
+
+def _map_sentiment_number(value: float, scale: str) -> Any:
+    if scale == "binary":
+        return "positive" if value >= 0.5 else "negative"
+    if scale == "probability":
+        return "positive" if value > 0.55 else ("negative" if value < 0.45 else "neutral")
+    if scale == "percentage":
+        return "positive" if value >= 50.0 else "negative"
+    if scale == "polarity":
+        return "negative" if value < -0.2 else ("positive" if value > 0.2 else "neutral")
+    if scale == "1-5":
+        return "negative" if value <= 2 else ("neutral" if value < 4 else "positive")
+    if scale == "1-10":
+        return "negative" if value <= 3 else ("neutral" if value <= 6 else "positive")
+    return pd.NA
+
+
 def normalize_sentiment_labels(values: pd.Series) -> pd.Series:
-    """Normalise common label."""
-    result: list[Any] = []
+    """normalize sentiment labels"""
+    texts: list[str | None] = []
+    numbers: list[float] = []
     for value in values:
         if value is None or (isinstance(value, float) and np.isnan(value)) or value is pd.NA:
-            result.append(pd.NA)
+            texts.append(None)
             continue
         text = str(value).strip().lower()
         if text in SENTIMENT_VALUE_MAP:
-            result.append(SENTIMENT_VALUE_MAP[text])
+            texts.append(SENTIMENT_VALUE_MAP[text])
             continue
-        numeric: float | None = None
+        texts.append(None)
         try:
             numeric = float(text.rstrip("%"))
         except (TypeError, ValueError):
-            numeric = None
-        if numeric is not None and np.isfinite(numeric):
-            if 0.0 <= numeric <= 1.0 and text not in {"0", "1"}:
-                result.append("positive" if numeric >= 0.55 else ("negative" if numeric <= 0.45 else "neutral"))
-            elif -1.0 <= numeric <= 1.0:
-                result.append("negative" if numeric < -0.2 else ("positive" if numeric > 0.2 else "neutral"))
-            elif 1.0 <= numeric <= 5.0:
-                result.append("negative" if numeric <= 2 else ("neutral" if numeric < 4 else "positive"))
-            elif 1.0 <= numeric <= 10.0:
-                result.append("negative" if numeric <= 3 else ("neutral" if numeric <= 6 else "positive"))
-            else:
-                result.append(pd.NA)
-        else:
+            continue
+        if np.isfinite(numeric):
+            numbers.append(numeric)
+
+    scale = _detect_sentiment_scale(numbers)
+    result: list[Any] = []
+    for text, value in zip(texts, values):
+        if text is not None:
+            result.append(text)
+            continue
+        if value is None or (isinstance(value, float) and np.isnan(value)) or value is pd.NA:
             result.append(pd.NA)
+            continue
+        try:
+            numeric = float(str(value).strip().lower().rstrip("%"))
+        except (TypeError, ValueError):
+            result.append(pd.NA)
+            continue
+        if scale is None or not np.isfinite(numeric):
+            result.append(pd.NA)
+        else:
+            result.append(_map_sentiment_number(numeric, scale))
     return pd.Series(result, index=values.index, dtype="object")
 
 
@@ -346,7 +389,6 @@ def _detect_role(series: pd.Series, name: str, total: int) -> tuple[str, float, 
         if unique <= max(40, total * 0.4) or _label_match_ratio(sample, {"clause", "section"}) > 0:
             return "clause", 0.82, "Column name indicates a policy clause/section field."
 
-    # Rating numeric star-like
     if _has_hint(name, RATING_HINTS) and unique <= 20:
         return "rating", 0.8, "Column name indicates a rating or score."
     if _is_numeric_dtype(series) and 2 <= unique <= 10:
@@ -354,7 +396,6 @@ def _detect_role(series: pd.Series, name: str, total: int) -> tuple[str, float, 
         if not numeric.empty and numeric.min() >= 0 and numeric.max() <= 10:
             return "rating", 0.55, "Numeric column with a small ordinal range."
 
-    # Category location low-cardinality
     if _has_hint(name, LOCATION_HINTS) and unique <= max(50, total * 0.35):
         return "location", 0.82, "Column name indicates geographic information."
     if _has_hint(name, CATEGORY_HINTS) and unique <= max(60, total * 0.4):
@@ -379,7 +420,6 @@ def _detect_role(series: pd.Series, name: str, total: int) -> tuple[str, float, 
     ):
         return "author", 0.42, "Short, repeating values look like respondent identifiers."
 
-    # Text long-ish mostly
     text_hint = _has_hint(name, TEXT_HINTS)
     if text_hint and avg_len >= 10:
         return "text", min(0.99, 0.65 + min(avg_len, 120) / 300), "Column name and free-text length indicate feedback text."
@@ -388,7 +428,6 @@ def _detect_role(series: pd.Series, name: str, total: int) -> tuple[str, float, 
     if avg_len >= 18 and unique_ratio >= 0.6 and len(values) >= 2:
         return "text", 0.5, "Moderately long, mostly unique text values."
 
-    # Low-cardinality strings become
     if avg_len < 50 and unique <= max(30, total * 0.12) and unique_ratio < 0.45 and len(values) >= 2:
         return "category", 0.4, "Low-cardinality text values look like a grouping field."
 
@@ -556,7 +595,7 @@ def apply_overrides(
     policy_text: str | None = None,
     has_historical: bool = False,
 ) -> DatasetProfile:
-    """Copy user-selected columns."""
+    """apply overrides"""
     updated = copy.deepcopy(profile)
     field_map = {
         "text": "text_col",
@@ -578,7 +617,7 @@ def apply_overrides(
 
 
 def validate_schema(df: pd.DataFrame, profile: DatasetProfile) -> list[tuple[str, str]]:
-    """Level message checks."""
+    """Level message checks"""
     issues: list[tuple[str, str]] = []
     if not profile.text_col or profile.text_col not in df.columns:
         issues.append(("error", "No feedback text column was detected. Map one under Column mapping."))

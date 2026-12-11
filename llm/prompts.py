@@ -1,4 +1,4 @@
-"""Prompt templates evidence-grounded."""
+"""Prompt templates evidence"""
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def build_messages(
     audience: str = "policy analysts and decision-makers",
     max_evidence_chars: int = 26_000,
 ) -> list[dict[str, str]]:
-    """Build chat messages."""
+    """Build chat messages"""
     spec = REPORT_TYPES.get(report_type, REPORT_TYPES[DEFAULT_REPORT_TYPE])
     evidence = evidence_to_text(bundle, max_chars=max_evidence_chars)
     question_block = (

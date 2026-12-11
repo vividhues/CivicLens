@@ -1,4 +1,4 @@
-"""End-to-end adaptive analysis."""
+"""End to end"""
 
 from __future__ import annotations
 
@@ -104,11 +104,11 @@ _PREDICTED_COLUMNS = (
 
 
 class AnalysisCancelled(Exception):
-    """Raised user cancels."""
+    """Raised user cancels"""
 
 
 def _run_with_timeout(func: Callable[[], object], timeout_seconds: float) -> object:
-    """Run model call."""
+    """Run model call"""
     result: list[object] = []
     error: list[BaseException] = []
 
@@ -129,7 +129,7 @@ def _run_with_timeout(func: Callable[[], object], timeout_seconds: float) -> obj
 
 
 def _preserve_original_columns(frame: pd.DataFrame) -> pd.DataFrame:
-    """Rename dataset columns."""
+    """Rename dataset columns"""
     renamed = frame.copy()
     for column in _PREDICTED_COLUMNS:
         if column not in renamed.columns:
@@ -168,7 +168,7 @@ def run_pipeline(
     progress_cb: Callable[[int, int, str], None] | None = None,
     should_cancel: Callable[[], bool] | None = None,
 ) -> dict:
-    """Run enabled modules."""
+    """Run enabled modules"""
     started = time.perf_counter()
     cfg = {**DEFAULT_CONFIG, **(config or {})}
     warnings: list[str] = []
@@ -210,6 +210,12 @@ def run_pipeline(
     dropped = before - len(work)
     if dropped:
         warnings.append(f"{dropped} rows were dropped because they contained empty or unusably short text.")
+    non_latin = int(work["analysis_text"].str.contains(r"[^\x00-\x7F]", regex=True, na=False).sum())
+    if non_latin:
+        warnings.append(
+            f"{non_latin} comments contain non-Latin script; they are kept but English-only "
+            "lexicons and models may score them unreliably."
+        )
 
     max_rows = int(cfg.get("max_rows") or 5_000)
     if len(work) > max_rows:
@@ -230,7 +236,6 @@ def run_pipeline(
     texts = work["analysis_text"].astype(str).tolist()
     n_docs = len(texts)
 
-    # Sentiment
     requested_backend = str(cfg.get("sentiment_backend") or "tfidf").lower()
     backend = requested_backend
     sentiment_warnings: list[str] = []
@@ -242,6 +247,8 @@ def run_pipeline(
             candidate, extra_warnings = build_sentiment_analyzer(
                 name, transformer_model=cfg.get("transformer_model")
             )
+            if hasattr(candidate, "_load"):
+                candidate._load()
             analyzer = candidate
             backend = name
             sentiment_warnings.extend(extra_warnings)
@@ -321,15 +328,14 @@ def run_pipeline(
                 sentiment_warnings.append("Sentiment analysis skipped: no labelled data and no transformer backend available.")
 
     if analyzer is None:
-        # Create neutral placeholder
         from analysis.sentiment import SENTIMENT_LABELS
 
         n = len(texts)
         sentiment = SentimentResult(
-            labels=["neutral"] * n,
-            polarity=np.zeros(n),
-            confidence=np.zeros(n),
-            probabilities={label: np.zeros(n) for label in SENTIMENT_LABELS},
+            labels=["unavailable"] * n,
+            polarity=np.full(n, np.nan),
+            confidence=np.full(n, np.nan),
+            probabilities={label: np.full(n, np.nan) for label in SENTIMENT_LABELS},
             backend="skipped",
             warnings=sentiment_warnings,
         )
@@ -378,9 +384,13 @@ def run_pipeline(
 
     work = add_sentiment_columns(work, "analysis_text", sentiment)
     warnings.extend(sentiment_warnings)
+    if backend in {"tfidf", "bm25"} and reference_sentiment is not None and reference_sentiment.notna().any():
+        warnings.append(
+            "Sentiment labels are in-sample predictions from a classifier trained on this dataset's supplied "
+            "labels; treat them as training fit, not accuracy. Use Model comparison for cross-validated scores."
+        )
     sentiment_summary = summarize_sentiment(sentiment.labels, sentiment.polarity)
 
-    # Emotion
     emotion = None
     emotion_summary = None
     if cfg.get("enable_emotion"):
@@ -396,10 +406,11 @@ def run_pipeline(
             )
             work = add_emotion_columns(work, emotion)
             emotion_summary = summarize_emotion(emotion.labels)
+            emotion_summary["backend"] = emotion.backend
             warnings.extend(emotion_warnings)
+            warnings.append(f"Emotion analysed with the {emotion.backend} backend.")
         except Exception as exc:
             # Keep pipeline useful
-            # Handoff's transformer emotion
             reason = "exceeded the 50-second limit" if isinstance(exc, TimeoutError) else str(exc)
             warnings.append(f"Transformer emotion unavailable ({reason}); using the transparent fallback.")
             try:
@@ -411,7 +422,6 @@ def run_pipeline(
             except Exception as fallback_exc:
                 warnings.append(f"Emotion analysis skipped: {fallback_exc}")
 
-    # Constructiveness
     constructiveness = None
     constructiveness_summary = None
     if cfg.get("enable_constructiveness"):
@@ -419,7 +429,7 @@ def run_pipeline(
         try:
             constructiveness = analyze_constructiveness(
                 texts,
-                sentiment.labels,
+                None if sentiment.backend == "skipped" else sentiment.labels,
                 use_classifier=bool(cfg.get("use_constructiveness_classifier", True)),
             )
             work = add_constructiveness_columns(work, constructiveness)
@@ -428,7 +438,6 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Constructiveness analysis skipped: {exc}")
 
-    # Topics
     topics = None
     topic_summary = None
     if cfg.get("enable_topics") and n_docs >= 4:
@@ -436,7 +445,7 @@ def run_pipeline(
         try:
             topics = discover_topics(
                 texts,
-                sentiment_labels=sentiment.labels,
+                sentiment_labels=None if sentiment.backend == "skipped" else sentiment.labels,
                 emotion_labels=emotion.labels if emotion is not None else None,
                 n_topics=int(cfg.get("n_topics") or 0) or None,
                 method=str(cfg.get("topic_method", "lda")),
@@ -447,12 +456,16 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Topic discovery skipped: {exc}")
 
-    # Temporal
     temporal = None
     temporal_summary = None
     if cfg.get("enable_temporal") and profile.date_col and profile.date_col in work.columns:
         tick("Analysing temporal patterns")
         try:
+            if sentiment.backend == "skipped":
+                warnings.append(
+                    "Sentiment was unavailable, so temporal sentiment shares are not meaningful; "
+                    "volume and date coverage are still shown."
+                )
             temporal = analyze_temporal(
                 work[profile.date_col],
                 sentiment.labels,
@@ -465,7 +478,6 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Temporal analysis skipped: {exc}")
 
-    # Coordination
     coordination = None
     coordination_summary = None
     if cfg.get("enable_coordination") and n_docs >= 8:
@@ -511,7 +523,6 @@ def run_pipeline(
                 )
                 if policy_clauses:
                     # Diagnostic how well
-                    # Dataset's labels clause
                     comparison = map_comments_to_clauses(
                         texts,
                         policy_clauses,
@@ -550,7 +561,6 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Clause mapping skipped: {exc}")
 
-    # Arguments
     arguments = None
     argument_summary = None
     if cfg.get("enable_arguments"):
@@ -581,7 +591,6 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Argument extraction skipped: {exc}")
 
-    # Blindspots
     blindspots = None
     blindspot_summary = None
     if cfg.get("enable_blindspots") and n_docs >= 15:
@@ -608,7 +617,6 @@ def run_pipeline(
         except Exception as exc:
             warnings.append(f"Blind-spot scoring skipped: {exc}")
 
-    # Historical
     historical = None
     historical_summary = None
     if cfg.get("historical_texts"):
@@ -654,7 +662,6 @@ def run_pipeline(
             warnings.append(f"Category breakdown skipped: {exc}")
 
     elapsed = time.perf_counter() - started
-    # De-duplicate warnings preserving
     unique_warnings = list(dict.fromkeys(str(warning) for warning in warnings if warning))
     overview = {
         "n_rows_uploaded": int(len(df)),

@@ -1,4 +1,4 @@
-"""Focused Emotion view."""
+"""Focused Emotion view"""
 
 from ui.pages import overview
 

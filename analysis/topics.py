@@ -1,4 +1,4 @@
-"""Topic discovery LDA."""
+"""Topic discovery LDA"""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def discover_topics(
     random_state: int = 42,
     max_features: int = 5_000,
 ) -> TopicResult:
-    """Discover topics per-document."""
+    """Discover topics per"""
     documents = [normalize_text(text) for text in texts]
     n_docs = len(documents)
     if n_docs == 0:

@@ -1,4 +1,4 @@
-"""Session-state helpers shared."""
+"""module notes"""
 
 from __future__ import annotations
 
@@ -27,6 +27,9 @@ PAGES: list[tuple[str, str, str]] = [
     ("blindspots", "Blind spots", "◈"),
     ("review_integrity", "Review integrity", "🛡"),
     ("report", "Report", "✦"),
+    ("comparison", "Model comparison", "⚖"),
+    ("models", "Models", "◫"),
+    ("export", "Export", "⇩"),
     ("settings", "Settings", "⚙"),
 ]
 
@@ -34,12 +37,12 @@ PAGE_TITLES = {key: label for key, label, _ in PAGES}
 PAGE_ICONS = {key: icon for key, _, icon in PAGES}
 
 DEFAULT_SETTINGS: dict[str, Any] = {
-    "sentiment_backend": "tfidf",
+    "sentiment_backend": "roberta",
     "emotion_backend": "emoroBERTa",
     "similarity_method": "tfidf",
     "topic_method": "lda",
     "n_topics": 0,
-    "max_rows": 150,
+    "max_rows": 5_000,
     "max_argument_comments": 1500,
     "coordination_threshold": 0.92,
     "min_cluster_size": 3,
@@ -86,6 +89,7 @@ _REQUIRED_KEYS = {
     "ollama_models": [],
     "show_exit": False,
     "show_reset": False,
+    "theme": "light",
     "toast": None,
     "last_upload_signature": None,
 }
@@ -95,7 +99,7 @@ _ENV_LOADED = False
 
 
 def _load_env_file() -> None:
-    """Load env once."""
+    """Load env once"""
     global _ENV_LOADED
     if _ENV_LOADED:
         return
@@ -205,7 +209,7 @@ def get_results() -> dict | None:
 
 
 def start_job(df: pd.DataFrame, text_col: str, profile: DatasetProfile, policy_text: str | None, config: dict) -> dict:
-    """Start pipeline background."""
+    """Start pipeline background"""
     from analysis.pipeline import run_pipeline
 
     job: dict[str, Any] = {
@@ -287,13 +291,13 @@ DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
 
 
 def report_provider() -> str:
-    """Selected reporting provider."""
+    """Selected reporting provider"""
     provider = str(st.session_state.get("report_provider") or "groq").strip().lower()
     return provider if provider in {"groq", "ollama"} else "groq"
 
 
 def ollama_base_url() -> str:
-    """Session value first."""
+    """Session value first"""
     value = str(st.session_state.get("ollama_base_url") or "").strip()
     if not value:
         value = (os.getenv("OLLAMA_BASE_URL") or "").strip()

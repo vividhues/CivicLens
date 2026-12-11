@@ -1,4 +1,4 @@
-"""Lightweight claim/reason extraction."""
+"""Lightweight claim reason"""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ try:  # Networkx core dependency
     import networkx as nx
 
     NETWORKX_AVAILABLE = True
-except Exception:  # pragma: no cover - networkx is a declared dependency
+except Exception:  # pragma: no cover
     NETWORKX_AVAILABLE = False
 
 STANCE_ORDER = ("Support", "Oppose", "Concern", "Negative", "Positive", "Neutral")
@@ -30,7 +30,7 @@ _SPACY_ATTEMPTED = False
 
 
 def _spacy_annotations(text: str) -> tuple[list[dict], list[dict], str | None]:
-    """Optional NER dependency."""
+    """Optional NER dependency"""
     global _SPACY_NLP, _SPACY_ATTEMPTED
     if not _SPACY_ATTEMPTED:
         _SPACY_ATTEMPTED = True
@@ -306,7 +306,7 @@ def _build_graph(clusters: list[dict], max_claims: int = 24) -> dict:
 
 
 def build_networkx_graph(clusters: Sequence[dict]):
-    """Build NetworkX DiGraph."""
+    """Build NetworkX DiGraph"""
     if not NETWORKX_AVAILABLE:
         return None
 

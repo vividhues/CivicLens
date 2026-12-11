@@ -1,4 +1,4 @@
-"""Reusable Streamlit components."""
+"""Reusable Streamlit components"""
 
 from __future__ import annotations
 
@@ -39,7 +39,6 @@ def esc(value: object) -> str:
 
 
 def page_heading(title: str, subtitle: str | None = None, icon: str | None = None) -> None:
-    # Icon accepted call-site
     sub = f'<p>{esc(subtitle)}</p>' if subtitle else ""
     st.markdown(
         f'<div class="cl-page-head"><h1>{esc(title)}</h1>{sub}</div>',
@@ -60,7 +59,7 @@ def button_group(
     horizontal: bool = True,
     label: str | None = None,
 ) -> str:
-    """Aesthetic click-button radio."""
+    """button group"""
     format_func = format_func or (lambda value: value)
     if key not in st.session_state or st.session_state[key] not in options:
         st.session_state[key] = options[0]
@@ -198,7 +197,6 @@ def plot(fig: go.Figure, *, height: int | None = None, key: str | None = None) -
     st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG, key=key)
 
 
-# Charts
 def sentiment_donut(counts: dict | None, *, height: int = 300) -> go.Figure:
     counts = counts or {}
     labels = ["positive", "neutral", "negative"]
@@ -470,7 +468,7 @@ def _short(text: object, limit: int = 60) -> str:
 # Analysis monitor
 @st.fragment(run_every=0.5)
 def monitor_analysis_job() -> None:
-    """Poll background pipeline."""
+    """Poll background pipeline"""
     job = st.session_state.get("analysis_job")
     if not isinstance(job, dict):
         return

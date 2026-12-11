@@ -1,4 +1,4 @@
-"""Regenerate synthetic demo."""
+"""Regenerate synthetic demo"""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Obsidian Champagne Gold."""
+"""Obsidian Champagne Gold"""
 
 from __future__ import annotations
 
@@ -218,6 +218,10 @@ button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {
 .st-key-topbar button[kind="primary"],
 .cl-footer-rule ~ [data-testid="stHorizontalBlock"] button[kind="primary"] {
   background: var(--gold); color: var(--bg); border-color: var(--gold);
+}
+.st-key-theme_toggle button {
+  width: 2.5rem !important; height: 2.5rem; min-height: 2.5rem;
+  padding: 0 !important; margin: 0 auto; font-size: 1.05rem;
 }
 
 /* ---------------------------------------------------------------- inputs */
@@ -575,12 +579,15 @@ div[data-testid="stForm"] {
   .cl-panel { padding: 16px; }
   .cl-section > span { display: none; }
 }
+/* THEME_FILTER */
 </style>
 """
 
 
 def inject_css() -> None:
-    st.markdown(_CSS, unsafe_allow_html=True)
+    light = st.session_state.get("theme", "light") == "light"
+    invert = "html { filter: invert(1) hue-rotate(180deg); }" if light else ""
+    st.markdown(_CSS.replace("/* THEME_FILTER */", invert), unsafe_allow_html=True)
 
 
 def apply_plotly_theme(

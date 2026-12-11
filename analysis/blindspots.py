@@ -1,4 +1,4 @@
-"""Potential blind-spot rare-insight."""
+"""Potential blind spot"""
 
 from __future__ import annotations
 
@@ -224,7 +224,6 @@ def detect_blind_spots(
         item["relative_score"] = round(item["score"] / max_score * 100, 1) if max_score > 0 else 0.0
         item["surfaced"] = rank <= top_k
 
-    # Low-probability specific comments
     topic_label_by_id = {int(info["id"]): info["label"] for info in topics.topic_info}
     outliers: list[dict] = []
     probabilities = topics.probabilities

@@ -1,4 +1,4 @@
-"""Temporal sentiment volume."""
+"""Temporal sentiment volume"""
 
 from __future__ import annotations
 
@@ -9,6 +9,9 @@ import numpy as np
 import pandas as pd
 
 from .sentiment import SENTIMENT_LABELS
+
+
+_MIN_PERIOD_COMMENTS = 10
 
 
 @dataclass
@@ -114,7 +117,6 @@ def analyze_temporal(
     series["negative_rolling"] = series["negative"].rolling(3, min_periods=1).mean()
     series["volume_rolling"] = series["comments"].rolling(3, min_periods=1).mean()
 
-    # Flag sharp period-over-period
     change_points: list[dict] = []
     if len(series) >= 3:
         differences = series["negative"].diff()
@@ -124,7 +126,10 @@ def analyze_temporal(
             delta = differences.iloc[idx]
             if not np.isfinite(delta) or abs(delta) < threshold:
                 continue
-            if int(series["comments"].iloc[idx]) < 2:
+            if (
+                int(series["comments"].iloc[idx]) < _MIN_PERIOD_COMMENTS
+                or int(series["comments"].iloc[idx - 1]) < _MIN_PERIOD_COMMENTS
+            ):
                 continue
             change_points.append(
                 {

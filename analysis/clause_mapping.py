@@ -1,4 +1,4 @@
-"""Policy clause extraction."""
+"""Policy clause extraction"""
 
 from __future__ import annotations
 
@@ -36,12 +36,12 @@ class ClauseMappingResult:
 
     @property
     def clause_assignments(self) -> list[list[str]]:
-        """Assignments list single-element."""
+        """Assignments list single"""
         return [[assignment] for assignment in self.assignments]
 
     @property
     def clause_similarities(self) -> list[list[float]]:
-        """Similarities list single-element."""
+        """Similarities list single"""
         sims = self.similarities
         if sims.ndim == 1:
             sims = sims.reshape(-1, 1)
@@ -62,7 +62,7 @@ _CLAUSE_PREFIX_RE = re.compile(r"^\s*(?:clause|section|article|part|annexure|sch
 
 
 def normalize_clause_id(value: object) -> str:
-    """Reduce Clause 3.10."""
+    """Reduce Clause 3"""
     text = _CLAUSE_PREFIX_RE.sub("", clean_text(value))
     return text.strip(" .;:-–—")
 
@@ -72,7 +72,7 @@ def evaluate_clause_mapping(
     reference_values: Sequence,
     clause_ids: Sequence[str],
 ) -> dict | None:
-    """Measure matcher against."""
+    """Measure matcher against"""
     clause_set = {normalize_clause_id(clause_id) for clause_id in clause_ids}
     pairs = [
         (str(assignment), normalize_clause_id(reference))
@@ -90,7 +90,7 @@ def evaluate_clause_mapping(
 
 
 def extract_clauses(policy_text: str, max_clauses: int = 80) -> list[dict]:
-    """Parse numbered headings/paragraphs."""
+    """Parse numbered headings"""
     text = str(policy_text or "").replace("\r\n", "\n").replace("\r", "\n")
     if not text.strip():
         return []
@@ -137,7 +137,6 @@ def extract_clauses(policy_text: str, max_clauses: int = 80) -> list[dict]:
             if len(paragraph) > 25
         ]
 
-    # Split over-long clause
     expanded: list[dict] = []
     for clause in clauses:
         body = clause["text"]
@@ -180,17 +179,63 @@ def extract_clauses(policy_text: str, max_clauses: int = 80) -> list[dict]:
     return unique
 
 
+_NEGATION_WORDS = frozenset(
+    """
+    not no never cannot without hardly barely none neither nor dont doesnt didnt
+    isnt arent wasnt werent wont wouldnt shouldnt couldnt mustnt hasnt havent hadnt
+    don't doesn't didn't isn't aren't wasn't weren't won't wouldn't shouldn't
+    couldn't mustn't hasn't haven't hadn't can't
+    """.split()
+)
+
+
+def _marker_signals(
+    tokens: Sequence[str],
+    lowered: str,
+    markers: frozenset[str],
+    phrases: Sequence[str] = (),
+) -> tuple[bool, bool]:
+    """Return affirmed negated"""
+    affirmed = negated = False
+    for index, token in enumerate(tokens):
+        if token not in markers:
+            continue
+        window = tokens[max(0, index - 3) : index]
+        if any(word in _NEGATION_WORDS for word in window):
+            negated = True
+        else:
+            affirmed = True
+    for phrase in phrases:
+        start = lowered.find(phrase)
+        if start < 0:
+            continue
+        prefix = tokenize(lowered[max(0, start - 24) : start], remove_stopwords=False)
+        if any(word in _NEGATION_WORDS for word in prefix):
+            negated = True
+        else:
+            affirmed = True
+    return affirmed, negated
+
+
 def infer_stance(text: str, sentiment_label: str) -> str:
     lowered = clean_text(text).lower()
-    words = set(tokenize(lowered, remove_stopwords=False))
-    support = bool(words & SUPPORT_MARKERS) or any(marker in lowered for marker in ("in favour", "in favor", "positive step"))
-    oppose = bool(words & OPPOSE_MARKERS) or any(marker in lowered for marker in ("not acceptable", "strongly disagree"))
-    concern = bool(words & CONCERN_MARKERS) or any(marker in lowered for marker in ("needs review", "needs to be reviewed"))
+    tokens = tokenize(lowered, remove_stopwords=False)
+    support_hit, support_negated = _marker_signals(
+        tokens, lowered, SUPPORT_MARKERS, ("in favour", "in favor", "positive step")
+    )
+    oppose_hit, oppose_negated = _marker_signals(
+        tokens, lowered, OPPOSE_MARKERS, ("not acceptable", "strongly disagree")
+    )
+    concern_hit, _ = _marker_signals(
+        tokens, lowered, CONCERN_MARKERS, ("needs review", "needs to be reviewed")
+    )
+    support = support_hit or oppose_negated
+    oppose = oppose_hit or support_negated
     if support and not oppose:
         return "Support"
     if oppose:
         return "Oppose"
-    if concern:
+    if concern_hit:
         return "Concern"
     if sentiment_label == "negative":
         return "Negative"
@@ -315,7 +360,7 @@ def _tfidf_similarity(texts: Sequence[str], clause_documents: Sequence[str]) -> 
 def _embedding_similarity(
     texts: Sequence[str], clause_documents: Sequence[str], warnings: list[str]
 ) -> np.ndarray | None:
-    """Sentence-embedding cosine similarity."""
+    """Sentence embedding cosine"""
     from .embeddings import encode, is_available
 
     if not is_available():
@@ -453,7 +498,7 @@ def map_from_clause_column(
     constructiveness_scores: Sequence[float] | None = None,
     clause_texts: list[dict] | None = None,
 ) -> ClauseMappingResult:
-    """Use dataset's clause/section."""
+    """Use dataset s"""
     values = [clean_text(value) for value in clause_values]
     unique_values = sorted({value for value in values if value})
     catalog = {str(clause["clause_id"]): clause for clause in (clause_texts or [])}

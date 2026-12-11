@@ -1,4 +1,4 @@
-"""Focused model-comparison view."""
+"""module notes"""
 
 from ui.pages import overview
 

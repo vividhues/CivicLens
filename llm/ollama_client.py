@@ -1,4 +1,4 @@
-"""Local Ollama reporting."""
+"""Local Ollama reporting"""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ _NON_CHAT_HINTS = ("embed", "bge", "nomic", "minilm", "rerank")
 
 
 class OllamaError(RuntimeError):
-    """User-facing Ollama error."""
+    """User facing Ollama"""
 
     def __init__(
         self,
@@ -84,7 +84,7 @@ class OllamaError(RuntimeError):
 
 
 class _Response:
-    """Tiny adapter tests."""
+    """Tiny adapter tests"""
 
     def __init__(self, body: bytes) -> None:
         self._body = body
@@ -103,7 +103,7 @@ class _Response:
             yield line + b"\n"
 
 
-def _urlopen(request: urllib.request.Request, timeout: float):  # pragma: no cover - patched in tests
+def _urlopen(request: urllib.request.Request, timeout: float):  # pragma: no cover
     return urllib.request.urlopen(request, timeout=timeout)
 
 
@@ -134,7 +134,7 @@ def _normalise_base_url(value: str | None) -> str:
 
 
 class OllamaClient:
-    """Small wrapper around."""
+    """Small wrapper around"""
 
     def __init__(
         self,
@@ -153,7 +153,6 @@ class OllamaClient:
         self._chosen_model: str | None = None
         self.warnings: list[str] = []
 
-    # Setup
     @property
     def is_configured(self) -> bool:
         return bool(self.base_url)
@@ -226,7 +225,6 @@ class OllamaClient:
             detail=message,
         )
 
-    # Models
     def list_models(self, refresh: bool = False) -> list[str]:
         if self._models is not None and not refresh:
             return self._models
@@ -265,7 +263,7 @@ class OllamaClient:
         return self._chosen_model
 
     def _match_requested(self, models: list[str]) -> str | None:
-        """Match llama3.2 installed."""
+        """Match llama3 2"""
         requested = self.requested_model
         if not requested:
             return None
@@ -288,7 +286,6 @@ class OllamaClient:
             "latency_seconds": round(time.perf_counter() - started, 3),
         }
 
-    # Calls
     def _payload(self, messages: list[dict], model: str, temperature: float, max_tokens: int, json_mode: bool, stream: bool) -> dict:
         payload: dict[str, Any] = {
             "model": model,
@@ -479,7 +476,7 @@ class OllamaClient:
         return payload, result
 
     def stream_report(self, results: dict | None = None, **kwargs) -> Iterator[str]:
-        """Yield text chunks."""
+        """Yield text chunks"""
         bundle = kwargs.pop("bundle", None)
         if bundle is None:
             if results is None:

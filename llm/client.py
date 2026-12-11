@@ -1,4 +1,4 @@
-"""Groq API client."""
+"""Groq API client"""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ _NON_CHAT_HINTS = (
 
 
 class GroqError(RuntimeError):
-    """User-facing Groq error."""
+    """User facing Groq"""
 
     def __init__(
         self,
@@ -89,7 +89,7 @@ class ReportResult:
 
 
 def _normalize_base_url(value: str) -> str:
-    """Normalize Groq URLs."""
+    """Normalize Groq URLs"""
     normalized = value.strip().rstrip("/")
     suffix = "/openai/v1"
     if normalized.lower().endswith(suffix):
@@ -102,7 +102,7 @@ def _load_dotenv() -> None:
         from dotenv import load_dotenv
 
         load_dotenv(override=False)
-    except Exception:  # pragma: no cover - dotenv is optional at runtime
+    except Exception:  # pragma: no cover
         pass
 
 
@@ -119,7 +119,7 @@ def _rank_models(model_ids: Iterable[str]) -> list[str]:
 
 
 def _extract_json(text: str) -> dict:
-    """Parse JSON even."""
+    """Parse JSON even"""
     cleaned = text.strip()
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
@@ -144,7 +144,7 @@ def _extract_json(text: str) -> dict:
 
 
 class GroqClient:
-    """Small wrapper around."""
+    """Small wrapper around"""
 
     def __init__(
         self,
@@ -166,7 +166,6 @@ class GroqClient:
         self._chosen_model: str | None = None
         self.warnings: list[str] = []
 
-    # Setup
     @property
     def is_configured(self) -> bool:
         return bool(self.api_key)
@@ -174,7 +173,7 @@ class GroqClient:
     def _sdk(self):
         try:
             import groq  # type: ignore
-        except Exception as exc:  # pragma: no cover - depends on install
+        except Exception as exc:  # pragma: no cover
             raise GroqError(
                 f"The Groq SDK could not be imported: {exc}",
                 kind="missing_package",
@@ -206,7 +205,6 @@ class GroqClient:
             ) from exc
         return self._client
 
-    # Models
     def list_models(self, refresh: bool = False) -> list[str]:
         if self._models is not None and not refresh:
             return self._models
@@ -249,7 +247,6 @@ class GroqClient:
             "latency_seconds": round(time.perf_counter() - started, 3),
         }
 
-    # Calls
     @staticmethod
     def _retry_after(exc: Exception, default: float) -> float:
         response = getattr(exc, "response", None)
@@ -503,7 +500,7 @@ class GroqClient:
         return payload, result
 
     def stream_report(self, results: dict | None = None, **kwargs) -> Iterator[str]:
-        """Yield text chunks."""
+        """Yield text chunks"""
         bundle = kwargs.pop("bundle", None)
         if bundle is None:
             if results is None:

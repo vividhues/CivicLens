@@ -47,7 +47,6 @@ def no_retry_sleep(monkeypatch):
     monkeypatch.setattr(ollama_module.time, "sleep", lambda *_: None)
 
 
-# Basics
 def test_base_url_normalises_trailing_slash_and_v1():
     assert OllamaClient(base_url="http://localhost:11434/").base_url == "http://localhost:11434"
     assert OllamaClient(base_url="http://box:11434/v1/").base_url == "http://box:11434"
@@ -72,7 +71,6 @@ def test_make_client_returns_ollama_for_provider():
     assert client.requested_model == "llama3.2"
 
 
-# Models
 def test_list_models_uses_native_tags_endpoint(monkeypatch):
     calls: list[dict] = []
     monkeypatch.setattr(
@@ -133,7 +131,6 @@ def test_choose_model_matches_an_untagged_name(monkeypatch):
     assert client.warnings == []
 
 
-# Generate
 def test_generate_posts_chat_payload_with_context_options(monkeypatch):
     calls: list[dict] = []
     monkeypatch.setattr(
@@ -229,7 +226,7 @@ def test_http_404_is_translated_to_model_not_found(monkeypatch):
         {},
         None,
     )
-    error.read = lambda: b'{"error":"model \'ghost\' not found"}'  # type: ignore[method-assign]
+    error.read = lambda: b'{"error":"model \'ghost\' not found"}'  # type: ignore
     monkeypatch.setattr(ollama_module, "_urlopen", fake_urlopen([error], []))
 
     with pytest.raises(OllamaError) as excinfo:

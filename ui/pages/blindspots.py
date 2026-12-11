@@ -1,4 +1,4 @@
-"""Potential blind spots."""
+"""Potential blind spots"""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from ui.components import (
     comment_block,
     download_frame,
     empty_state,
+    esc,
     metric_row,
     page_heading,
     plot,
@@ -100,7 +101,7 @@ def render() -> None:
                     f"""<div class="cl-card" style="margin-bottom:12px">
 <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">
 <div><span style="font-size:9.5px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:{MUTED}">Rank {item.get('rank', '—')}</span>
-<div style="font-size:1.02rem;font-weight:500;margin-top:4px">{item.get('label', 'Theme')}</div></div>
+<div style="font-size:1.02rem;font-weight:500;margin-top:4px">{esc(item.get('label', 'Theme'))}</div></div>
 <div style="font-size:1.3rem;font-weight:500;letter-spacing:-0.03em;color:{PRIMARY}">{float(item.get('score', 0)):.3f}</div>
 </div>
 <div style="color:{MUTED};font-size:0.76rem;margin-top:7px;line-height:1.5">{item.get('size', 0)} comments · {float(item.get('share_pct', 0)):.1f}% of dataset · negative {float(item.get('negative_share', 0)):.1f}% · constructive mean {float(item.get('constructive_mean', 0)):.2f}</div>
@@ -110,7 +111,7 @@ def render() -> None:
 {_component_bar('Specificity / evidence', item.get('specificity', 0), BRONZE)}
 </div>
 <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(107,88,66,0.42);color:{MUTED};font-size:0.78rem;line-height:1.55">
-<strong>Review question:</strong> {item.get('review_question', '')}
+<strong>Review question:</strong> {esc(item.get('review_question', ''))}
 </div>
 </div>""",
                     unsafe_allow_html=True,

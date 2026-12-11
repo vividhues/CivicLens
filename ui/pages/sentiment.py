@@ -1,4 +1,4 @@
-"""Focused Sentiment view."""
+"""Focused Sentiment view"""
 
 from ui.pages import overview
 

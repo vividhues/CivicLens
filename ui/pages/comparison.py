@@ -1,4 +1,4 @@
-"""TF-IDF vs Okapi."""
+"""module notes"""
 
 from __future__ import annotations
 
@@ -192,7 +192,7 @@ def _render_retrieval(bench: dict) -> None:
 
 
 def _render_four_way_comparison(df: pd.DataFrame) -> None:
-    """Compare TF-IDF BM25."""
+    """render four way"""
     section(
         "Four-model sentiment comparison",
         "All four sentiment implementations score the same feedback. Transformer models may download on first use.",

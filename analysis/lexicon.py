@@ -1,4 +1,4 @@
-"""Small transparent lexicons."""
+"""Small transparent lexicons"""
 
 POSITIVE_WORDS = frozenset(
     """
@@ -168,7 +168,7 @@ SUPPORT_MARKERS = frozenset(
 
 OPPOSE_MARKERS = frozenset(
     """
-    oppose opposes opposition reject rejects against scrap withdraw cancel stop
+    oppose opposes opposition reject rejects against withdraw
     protest unacceptable strongly-disagree disagree flawed doomed
     """.split()
 )
@@ -204,6 +204,11 @@ REASON_MARKERS = (
     "otherwise",
     "to avoid",
     "or else",
+    "to make",
+    "in order to",
+    "to ensure",
+    "to reduce",
+    "to improve",
     " so ",
 )
 
@@ -241,6 +246,15 @@ ALTERNATIVE_MARKERS = (
     "include",
     "remove",
     "raise",
+    "cut",
+    "lower",
+    "ban",
+    "subsidise",
+    "subsidize",
+    "allocate",
+    "invest",
+    "waive",
+    "exempt",
     "accept",
     "fix",
     "clarify",

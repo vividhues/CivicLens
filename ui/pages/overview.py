@@ -1,4 +1,4 @@
-"""Sentiment emotion dashboard."""
+"""Sentiment emotion dashboard"""
 
 from __future__ import annotations
 
@@ -119,6 +119,8 @@ def _render_emotion(df: pd.DataFrame, summary: dict) -> None:
     if not emotion:
         note("Emotion analysis was not enabled for this run.", "warn")
         return
+    if emotion.get("backend"):
+        st.caption(f"Emotion backend: {emotion['backend']}")
     left, right = st.columns([1.1, 1])
     with left:
         section("Emotion distribution")

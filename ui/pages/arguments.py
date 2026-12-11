@@ -1,4 +1,4 @@
-"""Claim reason stance."""
+"""Claim reason stance"""
 
 from __future__ import annotations
 

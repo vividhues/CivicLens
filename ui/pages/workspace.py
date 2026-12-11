@@ -1,4 +1,4 @@
-"""Short workflow guide."""
+"""Short workflow guide"""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Models workspace comparisons."""
+"""Models workspace comparisons"""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Data upload automatic."""
+"""Data upload automatic"""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from ui.components import (
     button_group,
     download_frame,
     empty_state,
+    esc,
     metric_row,
     note,
     page_heading,
@@ -48,7 +49,7 @@ _ROLE_LABELS = {
 
 
 def _signature(uploaded) -> str:
-    """Stable signature one."""
+    """Stable signature one"""
     items = uploaded if isinstance(uploaded, (list, tuple)) else [uploaded]
     digest = hashlib.md5()
     for item in items:
@@ -61,16 +62,20 @@ def _signature(uploaded) -> str:
 def _frame_from_upload(uploaded) -> pd.DataFrame:
     items = uploaded if isinstance(uploaded, (list, tuple)) else [uploaded]
     frames = []
+    skipped = 0
     for item in items:
         frame = read_uploaded_file(item)
         if frame is None or frame.empty:
             continue
+        skipped += int(frame.attrs.get("skipped_rows", 0) or 0)
         frame = frame.copy()
         frame["source_file"] = getattr(item, "name", "uploaded")
         frames.append(frame)
     if not frames:
         return pd.DataFrame()
-    return pd.concat(frames, ignore_index=True, sort=False)
+    combined = pd.concat(frames, ignore_index=True, sort=False)
+    combined.attrs["skipped_rows"] = skipped
+    return combined
 
 
 def _extract_text_document(uploaded) -> str:
@@ -169,8 +174,11 @@ def _render_profile() -> None:
     st.dataframe(profile.display_frame(), width="stretch", height=260)
 
     section("Data checks", "Required fields and values that would block or distort an analysis.")
+    skipped_rows = int(df.attrs.get("skipped_rows", 0) or 0)
+    if skipped_rows:
+        note(f"{skipped_rows:,} malformed rows were skipped while reading the file.", "warn")
     for level, message in validate_schema(df, profile):
-        note(message, {"error": "danger", "warn": "warn", "ok": "ok"}.get(level, "info"))
+        note(esc(message), {"error": "danger", "warn": "warn", "ok": "ok"}.get(level, "info"))
 
     section("Capabilities")
     availability = describe_availability(profile)
@@ -181,9 +189,9 @@ def _render_profile() -> None:
             st.markdown(
                 f"""<div class="cl-card" style="min-height:118px;margin-bottom:12px">
 <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
-<strong style="font-size:0.92rem">{label}</strong>{status}
+<strong style="font-size:0.92rem">{esc(label)}</strong>{status}
 </div>
-<div style="color:{MUTED};font-size:0.78rem;line-height:1.5;margin-top:8px">{reason}</div>
+<div style="color:{MUTED};font-size:0.78rem;line-height:1.5;margin-top:8px">{esc(reason)}</div>
 </div>""",
                 unsafe_allow_html=True,
             )
@@ -217,10 +225,10 @@ def _render_profile() -> None:
 
     if profile.warnings:
         for warning in profile.warnings:
-            note(warning, "warn")
+            note(esc(warning), "warn")
 
     if profile.text_col:
-        note(f"Primary feedback column: <code>{profile.text_col}</code>. All text analyses use this column.", "ok")
+        note(f"Primary feedback column: <code>{esc(profile.text_col)}</code>. All text analyses use this column.", "ok")
     else:
         note("No usable text column was detected. Choose one under <strong>Column mapping</strong> before running the analysis.", "danger")
 
@@ -231,7 +239,7 @@ def _render_policy() -> None:
     if current:
         st.markdown(
             f"<div style='margin-bottom:10px'>Policy: "
-            f"<strong>{st.session_state.get('policy_name') or 'Policy document'}</strong> · {len(current):,} characters</div>",
+            f"<strong>{esc(st.session_state.get('policy_name') or 'Policy document')}</strong> · {len(current):,} characters</div>",
             unsafe_allow_html=True,
         )
         with st.expander("Preview the policy text"):
@@ -281,7 +289,7 @@ def _render_historical() -> None:
     texts = st.session_state.get("historical_texts")
     if texts:
         st.markdown(
-            f"Historical: <strong>{st.session_state.get('historical_name')}</strong> · {len(texts):,} comments",
+            f"Historical: <strong>{esc(st.session_state.get('historical_name'))}</strong> · {len(texts):,} comments",
             unsafe_allow_html=True,
         )
         if st.button("Remove historical data", key="remove_historical"):
@@ -317,10 +325,10 @@ def _render_historical() -> None:
 
 
 def _render_analysis_cap(settings: dict) -> None:
-    """Render row cap."""
-    selected = int(settings.get("max_rows", 150))
+    """Render row cap"""
+    selected = int(settings.get("max_rows", 5_000))
     if selected not in {150, 5_000}:
-        selected = 150
+        selected = 5_000
         settings["max_rows"] = selected
         st.session_state["settings"] = settings
     options = ["150 rows", "5,000 rows"]
@@ -334,7 +342,7 @@ def _render_analysis_cap(settings: dict) -> None:
         horizontal=True,
     )
     chosen_rows = 150 if selected_label == options[0] else 5_000
-    if chosen_rows != int(settings.get("max_rows", 150)):
+    if chosen_rows != int(settings.get("max_rows", 5_000)):
         settings = dict(settings)
         settings["max_rows"] = chosen_rows
         st.session_state["settings"] = settings
@@ -355,7 +363,7 @@ def _render_run_panel() -> None:
         return
 
     if st.session_state.get("analysis_error"):
-        note(f"<strong>Analysis failed.</strong> {st.session_state['analysis_error']}", "danger")
+        note(f"<strong>Analysis failed.</strong> {esc(st.session_state['analysis_error'])}", "danger")
 
     settings = st.session_state.get("settings", {})
     _render_analysis_cap(settings)
@@ -374,7 +382,7 @@ def _render_run_panel() -> None:
             {"label": "Feedback rows", "value": f"{len(df):,}"},
             {"label": "Text column", "value": profile.text_col, "sub": "auto-detected"},
             {"label": "Policy", "value": "Loaded" if st.session_state.get("policy_text") else "None"},
-            {"label": "Analysis cap", "value": f"{int(settings.get('max_rows', 150)):,}", "sub": "rows"},
+            {"label": "Analysis cap", "value": f"{int(settings.get('max_rows', 5_000)):,}", "sub": "rows"},
         ]
     )
     if not profile.date_col:
@@ -426,7 +434,7 @@ def _launch_job(df, profile, settings) -> None:
 
 
 def _consume_upload_reset() -> None:
-    """Clear uploader widgets."""
+    """Clear uploader widgets"""
     if not st.session_state.pop("_clear_upload_widgets", False):
         return
     for key in ("feedback_uploader", "policy_uploader", "historical_uploader", "policy_paste"):

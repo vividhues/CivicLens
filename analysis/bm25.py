@@ -1,4 +1,4 @@
-"""Best Match BM25."""
+"""Best Match BM25"""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__ = [
 
 
 class BM25Vectorizer(BaseEstimator, TransformerMixin):
-    """Scikit-learn transformer producing."""
+    """Scikit learn transformer"""
 
     def __init__(
         self,
@@ -96,7 +96,7 @@ class BM25Vectorizer(BaseEstimator, TransformerMixin):
 
 
 class BM25Retriever:
-    """Okapi BM25 document."""
+    """Okapi BM25 document"""
 
     def __init__(
         self,
@@ -176,7 +176,7 @@ class BM25Retriever:
 
 
 class TfidfRetriever:
-    """Simple TF-IDF cosine."""
+    """Simple TF IDF"""
 
     def __init__(
         self,
@@ -221,7 +221,7 @@ def top_k_from_scores(
     k: int = 5,
     exclude: Iterable[int] | None = None,
 ) -> list[tuple[int, float]]:
-    """Index score pairs."""
+    """Index score pairs"""
     scores = np.asarray(scores, dtype=float).copy()
     if exclude is not None:
         for idx in exclude:

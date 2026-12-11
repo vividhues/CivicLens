@@ -1,4 +1,4 @@
-"""Review integrity rating-tanking."""
+"""module notes"""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from ui.components import (
     comment_block,
     download_frame,
     empty_state,
+    esc,
     metric_row,
     note,
     page_heading,
@@ -87,7 +88,7 @@ def _render_provider_panel() -> None:
         source = groq_key_source()
         if key:
             st.markdown(
-                f"Groq configured · key source: <strong>{source}</strong>",
+                f"Groq configured · key source: <strong>{esc(source)}</strong>",
                 unsafe_allow_html=True,
             )
         else:
@@ -119,7 +120,7 @@ def _render_provider_panel() -> None:
                 st.caption(".env and Streamlit secrets are also supported.")
     else:
         st.markdown(
-            f"Ollama · local · URL source: <strong>{ollama_base_url_source()}</strong>",
+            f"Ollama · local · URL source: <strong>{esc(ollama_base_url_source())}</strong>",
             unsafe_allow_html=True,
         )
         with st.expander("Connect to Ollama", expanded=True):
@@ -243,7 +244,7 @@ def _cluster_sentiment(df: pd.DataFrame, cluster_id) -> dict:
 
 
 def _potential_spam_clusters(df: pd.DataFrame, clusters: list[dict]) -> list[dict]:
-    """Heuristically flag clusters."""
+    """potential spam clusters"""
     flagged = []
     for cluster in clusters or []:
         size = int(cluster.get("size") or 0)
@@ -252,12 +253,7 @@ def _potential_spam_clusters(df: pd.DataFrame, clusters: list[dict]) -> list[dic
         sentiment = _cluster_sentiment(df, cluster.get("cluster_id"))
         unique_authors = int(cluster.get("unique_authors") or 0)
         author_concentration = (unique_authors / size) if size else 1.0
-        is_suspicious = (
-            sentiment["negative_pct"] >= 60.0
-            and float(cluster.get("time_concentration") or 0) >= 0.5
-            and author_concentration <= 0.5
-        )
-        if is_suspicious:
+        if float(cluster.get("time_concentration") or 0) >= 0.5:
             flagged.append(
                 {
                     **cluster,
@@ -267,6 +263,15 @@ def _potential_spam_clusters(df: pd.DataFrame, clusters: list[dict]) -> list[dic
                 }
             )
     return flagged
+
+
+def _identical_text_bursts(df: pd.DataFrame, min_size: int = 3, limit: int = 10) -> list[dict]:
+    """identical text bursts"""
+    if "analysis_text" not in df.columns:
+        return []
+    counts = df["analysis_text"].astype(str).str.strip().str.lower().value_counts()
+    bursts = counts[counts >= min_size].head(limit)
+    return [{"text": str(text)[:160], "count": int(count)} for text, count in bursts.items()]
 
 
 def _generate(question: str) -> None:
@@ -528,6 +533,18 @@ def render() -> None:
             )
 
     with tab_spam:
+        bursts = _identical_text_bursts(df)
+        if bursts:
+            section(
+                "Identical-text bursts",
+                "Repeated identical wording can signal a copy-paste campaign. Review it separately from similarity clusters.",
+            )
+            st.dataframe(
+                pd.DataFrame([{"Repeated text": item["text"], "Comments": item["count"]} for item in bursts]),
+                width="stretch",
+                height=min(240, 40 + 35 * len(bursts)),
+            )
+            st.write("")
         section("Similarity clusters reviewed for spam signals")
         if not coordination_result or not clusters:
             note("No similarity clusters were found. Enable similarity signals under Settings and re-run the analysis.", "info")
@@ -705,7 +722,7 @@ def render() -> None:
     st.write("")
     section("AI briefing", "Ask Groq or a local Ollama model to explain the combined evidence.")
     button_group(
-        "integrity_report_provider",
+        "report_provider",
         options=list(PROVIDERS),
         format_func=lambda value: PROVIDERS.get(value, value),
         horizontal=True,

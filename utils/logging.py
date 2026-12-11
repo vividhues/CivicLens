@@ -1,4 +1,4 @@
-"""Centralized logging CivicLens."""
+"""Centralized logging CivicLens"""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ _HANDLER_INSTALLED = False
 
 
 def setup_logging(level: Optional[str] = None) -> logging.Logger:
-    """Configure root logger."""
+    """Configure root logger"""
     global _HANDLER_INSTALLED
     logger = logging.getLogger("civiclens")
 
@@ -37,7 +37,7 @@ def setup_logging(level: Optional[str] = None) -> logging.Logger:
 
 
 def get_logger(name: str) -> logging.Logger:
-    """Child logger given."""
+    """Child logger given"""
     return logging.getLogger("civiclens").getChild(name)
 
 

@@ -1,4 +1,4 @@
-"""Shared fixtures CivicLens."""
+"""Shared fixtures CivicLens"""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_pid_file():
-    """Stop AppTest runs."""
+    """Stop AppTest runs"""
     os.environ["CIVICLENS_DISABLE_PID_FILE"] = "1"
     yield
     os.environ.pop("CIVICLENS_DISABLE_PID_FILE", None)
@@ -43,7 +43,7 @@ def policy_text() -> str:
 
 @pytest.fixture(scope="session")
 def toy_df(sample_df: pd.DataFrame) -> pd.DataFrame:
-    """Small complete dataset."""
+    """Small complete dataset"""
     return sample_df.head(40).reset_index(drop=True)
 
 
@@ -54,7 +54,7 @@ def toy_profile(toy_df: pd.DataFrame, policy_text: str):
 
 @pytest.fixture(scope="session")
 def toy_results(toy_df: pd.DataFrame, toy_profile, policy_text: str) -> dict:
-    """One real pipeline."""
+    """One real pipeline"""
     return run_pipeline(
         toy_df,
         toy_profile.text_col or "comment",

@@ -1,4 +1,4 @@
-"""Constructive vs low-information."""
+"""Constructive vs low"""
 
 from __future__ import annotations
 
@@ -62,7 +62,6 @@ def heuristic_features(text: str) -> dict:
     domain_hits = sum(1 for word in words if word in DOMAIN_TERMS)
     clause_ref = bool(re.search(r"\b(clause|section|article)\s+\d", lowered))
 
-    # Proper-noun-like tokens capitalised
     capitalised = 0
     raw_tokens = re.findall(r"\b[A-Z][a-zA-Z]{2,}\b", cleaned)
     for token in raw_tokens:
@@ -140,7 +139,7 @@ def _features_to_reasons(features: dict) -> list[str]:
 
 
 class ConstructivenessClassifier:
-    """Small seed-trained classifier."""
+    """Small seed trained"""
 
     def __init__(self) -> None:
         self.pipeline: Pipeline | None = None

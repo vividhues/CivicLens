@@ -64,6 +64,22 @@ def test_sidebar_navigation_and_dialogs():
     assert not at.exception
 
 
+def test_theme_toggle_defaults_to_light_and_inverts_dark():
+    at = _app()
+    assert at.session_state["theme"] == "light"
+    assert any("invert(1) hue-rotate(180deg)" in str(m.value) for m in at.markdown)
+
+    at.button(key="top_theme_toggle").click()
+    at.run()
+    assert at.session_state["theme"] == "dark"
+    assert not any("invert(1) hue-rotate(180deg)" in str(m.value) for m in at.markdown)
+
+    at.button(key="top_theme_toggle").click()
+    at.run()
+    assert at.session_state["theme"] == "light"
+    assert not at.exception
+
+
 def test_settings_forms_save():
     at = _app()
     at.session_state["page"] = "settings"
@@ -105,7 +121,7 @@ def test_groq_session_key_controls():
 
 
 def test_start_job_runs_the_pipeline_in_a_thread(toy_df, toy_profile, policy_text):
-    """Regression start_job shadow."""
+    """Regression start_job shadow"""
     at = AppTest.from_string(
         """
 import time

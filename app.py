@@ -20,7 +20,6 @@ from utils.state import (
 )
 from utils.theme import inject_css
 
-# Navigation
 # Pages grouped sections
 # First page page
 _NAV_SECTIONS: list[tuple[str, tuple[str, ...], str]] = [
@@ -45,21 +44,24 @@ _PAGE_ICONS = {key: icon for key, _, icon in PAGES}
 
 
 def _navigate_from_menu(menu_key: str) -> None:
-    """Update app page."""
+    """Update app page"""
     selected = st.session_state.get(menu_key)
     if selected in PAGE_TITLES:
         navigate(selected)
 
 
 def _top_bar_content() -> None:
-    """Compact navigation public."""
+    """Compact navigation public"""
     current = st.session_state.get("page", "home")
 
-    analysis_pages = ("evidence", "overview", "topics", "constructiveness", "coordination", "arguments", "policy", "blindspots")
+    analysis_pages = (
+        "evidence", "overview", "topics", "constructiveness", "coordination",
+        "arguments", "policy", "blindspots", "comparison", "models", "export",
+    )
     active_analysis = current if current in analysis_pages else analysis_pages[0]
 
-    c_analysis, c_review, c_report, c_settings = st.columns(
-        [1, 1, 1, 1]
+    c_analysis, c_review, c_report, c_settings, c_theme = st.columns(
+        [1, 1, 1, 1, 0.2]
     )
 
     with c_analysis:
@@ -100,6 +102,18 @@ def _top_bar_content() -> None:
             navigate("settings")
             st.rerun()
 
+    with c_theme, st.container(key="theme_toggle"):
+        dark = st.session_state.get("theme", "light") == "dark"
+        if st.button(
+            "☀" if dark else "☾",
+            key="top_theme_toggle",
+            type="secondary",
+            width="stretch",
+            help="Switch to light mode" if dark else "Switch to dark mode",
+        ):
+            st.session_state["theme"] = "light" if dark else "dark"
+            st.rerun()
+
     return
 
 
@@ -131,6 +145,34 @@ def _job_monitor() -> None:
     st.write("")
 
 
+_RESULT_PAGES = {
+    "evidence", "overview", "topics", "constructiveness", "coordination",
+    "arguments", "policy", "blindspots", "review_integrity", "report",
+    "comparison", "models", "export",
+}
+
+
+def _analysis_scope() -> None:
+    """State plainly how"""
+    results = st.session_state.get("results")
+    if not isinstance(results, dict) or st.session_state.get("page") not in _RESULT_PAGES:
+        return
+    analysed = int(results.get("n_analyzed") or 0)
+    overview = (results.get("summary") or {}).get("overview") or {}
+    uploaded = int(overview.get("n_rows_uploaded") or 0)
+    sampled = any("sample" in str(w).lower() for w in results.get("warnings", []))
+    scope = f"Analysed {analysed:,}" + (f" of {uploaded:,} comments" if uploaded else " comments")
+    if sampled:
+        scope += " · random sample"
+    st.caption(scope)
+    sentiment = results.get("sentiment")
+    if getattr(sentiment, "backend", None) == "skipped":
+        st.warning(
+            "Sentiment analysis was unavailable for this run; sentiment figures are not valid results. "
+            "See Method notes for the fallback errors."
+        )
+
+
 def _render_page(page: str) -> None:
     if page not in PAGE_TITLES:
         page = "home"
@@ -143,7 +185,7 @@ def _render_page(page: str) -> None:
 
 
 def _footer() -> None:
-    """Quiet footer actions."""
+    """Quiet footer actions"""
     st.markdown('<div class="cl-footer-rule"></div>', unsafe_allow_html=True)
     reset, exit_col = st.columns([1, 1], gap="small")
     with reset:
@@ -226,6 +268,7 @@ def main() -> None:
     _top_bar()
     _toast()
     _job_monitor()
+    _analysis_scope()
     _render_page(st.session_state.get("page", "report"))
     _footer()
     _dialogs()

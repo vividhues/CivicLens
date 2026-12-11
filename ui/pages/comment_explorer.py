@@ -1,4 +1,4 @@
-"""Focused comment explorer."""
+"""Focused comment explorer"""
 
 from ui.pages import overview
 

@@ -139,7 +139,7 @@ Use **Review integrity** for overall tone, unusual comment groups, and detailed 
 
 Open **Report** to choose a report type, add an optional question, generate a report, and download the result.
 
-The export icon in the top bar opens the export page.
+Choose **Export** from the Analysis menu to download the analysed data, the evidence bundle, or a PDF report.
 
 ## Supported columns
 
@@ -153,6 +153,8 @@ CivicLens tries to detect:
 - Policy clause or section
 
 Column names do not need to match exactly. The profile page lets you correct the mapping.
+
+Analyses are currently **English-only**: the lexicons, classifiers, and default transformer checkpoints are English. Comments in other scripts are kept, but the run records a warning that their scores may be unreliable.
 
 ## Sample data provenance
 

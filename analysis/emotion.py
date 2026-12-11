@@ -1,4 +1,4 @@
-"""Emotion analysis EmoRoBERTa/RoBERTa."""
+"""Emotion analysis EmoRoBERTa"""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from .lexicon import EMOTION_WORDS, INTENSIFIERS, NEGATION_WORDS
 from .preprocess import clean_text, tokenize
 
 EMOTION_LABELS = ("anger", "fear", "frustration", "hope", "joy", "sadness", "surprise", "neutral")
-_DEFAULT_EMOROBERTA = "arpanghoshal/EmoRoBERTa"
+_DEFAULT_EMOROBERTA = "j-hartmann/emotion-english-distilroberta-base"
 _DEFAULT_ROBERTA = "j-hartmann/emotion-english-distilroberta-base"
 
 
@@ -76,7 +76,7 @@ class LexiconEmotionAnalyzer:
 
 
 class TransformerEmotionAnalyzer:
-    """Shared HuggingFace emotion."""
+    """Shared HuggingFace emotion"""
 
     name = "emoroBERTa"
     display_name = "EmoRoBERTa emotion"
@@ -144,7 +144,7 @@ class TransformerEmotionAnalyzer:
 
 
 class EmoRoBERTaEmotionAnalyzer(TransformerEmotionAnalyzer):
-    """GoEmotions-style EmoRoBERTa classifier."""
+    """GoEmotions style EmoRoBERTa"""
 
     name = "emoroBERTa"
     display_name = "EmoRoBERTa"
@@ -152,7 +152,7 @@ class EmoRoBERTaEmotionAnalyzer(TransformerEmotionAnalyzer):
 
 
 class RoBERTaEmotionAnalyzer(TransformerEmotionAnalyzer):
-    """RoBERTa-family emotion classifier."""
+    """RoBERTa family emotion"""
 
     name = "roberta"
     display_name = "RoBERTa emotion"
